@@ -10,11 +10,51 @@ const FIELD_LINE_HEIGHT = 36;
 const NOTICE_LINE_HEIGHT = 34;
 const FIELD_GAP = 22;
 const LABEL_HEIGHT = 32;
-const FONT_FAMILY = "system-ui, sans-serif";
+const FONT_FAMILY = '"Pretendard Variable", Pretendard, system-ui, sans-serif';
 const FIELD_FONT = `28px ${FONT_FAMILY}`;
-const NOTICE_FONT = `25px ${FONT_FAMILY}`;
-const TEXT_COLOR = "#17212f";
-const MUTED_COLOR = "#445368";
+const NOTICE_FONT = `600 25px ${FONT_FAMILY}`;
+const BACKGROUND_COLOR = "#f4fbfb";
+const TEXT_COLOR = "#12303a";
+const MUTED_COLOR = "#456570";
+const BRAND_COLOR = "#0b6e6e";
+const TINT_COLOR = "#cff5f2";
+const LINE_COLOR = "#b4d3d3";
+const CHIP_COLOR = "#e3ecee";
+const PHOTO_BACKGROUND_COLOR = "#e6f7f6";
+const CHIP_VALUES = ["미확인", "모름"];
+
+async function loadFonts(text: string) {
+  try {
+    await Promise.all([
+      document.fonts.load(`28px ${FONT_FAMILY}`, text),
+      document.fonts.load(`bold 28px ${FONT_FAMILY}`, text),
+      document.fonts.load(`600 25px ${FONT_FAMILY}`, text),
+    ]);
+  } catch {
+    // 글꼴을 못 불러오면 시스템 글꼴로 그려요.
+  }
+}
+
+function fillRoundRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+  fill: string,
+  stroke?: string,
+) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  context.fillStyle = fill;
+  context.fill();
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = 2;
+    context.stroke();
+  }
+}
 
 function wrapLines(context: CanvasRenderingContext2D, text: string, width: number) {
   const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
@@ -51,15 +91,26 @@ export async function createCardPng(card: MedicineCard) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas is unavailable");
 
+  const displayFields = getCardDisplayFields(card);
+  const noticeTexts = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
+  await loadFonts(
+    [
+      "약 설명 카드",
+      ...displayFields.flatMap(({ label, value }) => [label, value]),
+      ...noticeTexts,
+    ].join(""),
+  );
+
   context.font = FIELD_FONT;
-  const fields = getCardDisplayFields(card).map(({ label, value }) => ({
+  const fields = displayFields.map(({ label, value }) => ({
     label,
     lines: wrapLines(context, value, CONTENT_WIDTH),
+    isChip: CHIP_VALUES.includes(value),
   }));
 
   context.font = NOTICE_FONT;
-  const notices = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"].flatMap(
-    (notice) => wrapLines(context, notice, CONTENT_WIDTH - 40),
+  const notices = noticeTexts.flatMap((notice) =>
+    wrapLines(context, notice, CONTENT_WIDTH - 40),
   );
   const noticeHeight = notices.length * NOTICE_LINE_HEIGHT + 40;
   const fieldsTop = PHOTO_TOP + PHOTO_HEIGHT + 30;
@@ -72,42 +123,54 @@ export async function createCardPng(card: MedicineCard) {
   canvas.width = WIDTH;
   canvas.height = noticeTop + noticeHeight + PADDING;
 
-  context.fillStyle = "#ffffff";
+  context.fillStyle = BACKGROUND_COLOR;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.textBaseline = "top";
-  context.fillStyle = TEXT_COLOR;
+  context.fillStyle = BRAND_COLOR;
   context.font = `bold 40px ${FONT_FAMILY}`;
-  context.fillText("약 설명 카드", PADDING, 36);
+  context.fillText("약 설명 카드", PADDING, 30);
+  context.fillRect(PADDING, 84, CONTENT_WIDTH, 3);
 
   const photo = await createImageBitmap(card.photo);
   try {
     const scale = Math.min(CONTENT_WIDTH / photo.width, PHOTO_HEIGHT / photo.height);
     const photoWidth = photo.width * scale;
     const photoHeight = photo.height * scale;
-    context.fillStyle = "#f4f6f8";
-    context.fillRect(PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT);
+    fillRoundRect(context, PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16, PHOTO_BACKGROUND_COLOR, LINE_COLOR);
+    context.save();
+    context.beginPath();
+    context.roundRect(PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16);
+    context.clip();
     context.drawImage(photo, (WIDTH - photoWidth) / 2, PHOTO_TOP + (PHOTO_HEIGHT - photoHeight) / 2, photoWidth, photoHeight);
+    context.restore();
   } finally {
     photo.close();
   }
 
   let y = fieldsTop;
-  for (const { label, lines } of fields) {
+  for (const { label, lines, isChip } of fields) {
     context.fillStyle = MUTED_COLOR;
     context.font = `bold 23px ${FONT_FAMILY}`;
     context.fillText(label, PADDING, y);
     y += LABEL_HEIGHT;
-    context.fillStyle = TEXT_COLOR;
     context.font = FIELD_FONT;
-    for (const line of lines) {
-      context.fillText(line, PADDING, y);
+    if (isChip) {
+      const chipWidth = context.measureText(lines[0]).width + 32;
+      fillRoundRect(context, PADDING, y, chipWidth, FIELD_LINE_HEIGHT, FIELD_LINE_HEIGHT / 2, CHIP_COLOR);
+      context.fillStyle = MUTED_COLOR;
+      context.fillText(lines[0], PADDING + 16, y);
       y += FIELD_LINE_HEIGHT;
+    } else {
+      context.fillStyle = TEXT_COLOR;
+      for (const line of lines) {
+        context.fillText(line, PADDING, y);
+        y += FIELD_LINE_HEIGHT;
+      }
     }
     y += FIELD_GAP;
   }
 
-  context.fillStyle = "#edf1f5";
-  context.fillRect(PADDING, noticeTop, CONTENT_WIDTH, noticeHeight);
+  fillRoundRect(context, PADDING, noticeTop, CONTENT_WIDTH, noticeHeight, 16, TINT_COLOR, BRAND_COLOR);
   context.fillStyle = TEXT_COLOR;
   context.font = NOTICE_FONT;
   notices.forEach((line, index) => {
