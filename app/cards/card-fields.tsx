@@ -1,8 +1,7 @@
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
 
-const FIELD_CLASS =
-  "mt-1 block w-full min-w-0 rounded-md border border-foreground/30 bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2";
+const FIELD_CLASS = "field";
 
 function readOptionalText(form: FormData, name: string): string {
   const value = form.get(name);
@@ -27,23 +26,23 @@ export function readCardFields(form: FormData): MedicineCardFields {
 export function CardFields({ card }: { card?: MedicineCardFields }) {
   return (
     <>
-      <label className="block">
+      <label className="block font-medium">
         이름 (선택)
         <input name="name" defaultValue={card?.name} className={FIELD_CLASS} />
       </label>
-      <label className="block">
+      <label className="block font-medium">
         용도 (선택)
         <input name="purpose" defaultValue={card?.purpose} className={FIELD_CLASS} />
       </label>
-      <label className="block">
+      <label className="block font-medium">
         쓰는 법 (선택)
         <input name="instructions" defaultValue={card?.instructions} className={FIELD_CLASS} />
       </label>
-      <label className="block">
+      <label className="block font-medium">
         유통기한 (선택)
         <input name="expiryDate" type="date" defaultValue={card?.expiryDate} className={FIELD_CLASS} />
       </label>
-      <label className="block">
+      <label className="block font-medium">
         분류
         <select name="category" defaultValue={card?.category ?? CARD_CATEGORIES[0]} className={FIELD_CLASS}>
           {CARD_CATEGORIES.map((category) => (
@@ -51,7 +50,7 @@ export function CardFields({ card }: { card?: MedicineCardFields }) {
           ))}
         </select>
       </label>
-      <label className="block">
+      <label className="block font-medium">
         출처
         <select name="source" defaultValue={card?.source ?? CARD_SOURCES[0]} className={FIELD_CLASS}>
           {CARD_SOURCES.map((source) => (

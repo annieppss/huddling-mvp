@@ -20,6 +20,14 @@ const DETAIL_MESSAGES = {
   error: "카드를 불러오지 못했어요. 새로고침해 주세요.",
 };
 
+function FieldValue({ value }: { value: string }) {
+  return value === "미확인" || value === "모름" ? (
+    <span className="chip">{value}</span>
+  ) : (
+    value
+  );
+}
+
 export function CardDetails({ id }: { id: string }) {
   const [detail, setDetail] = useState<CardDetailState>({ status: "loading" });
   const [editing, setEditing] = useState(false);
@@ -82,17 +90,18 @@ export function CardDetails({ id }: { id: string }) {
 
   if (detail.status !== "ready") {
     return (
-      <p role={detail.status === "error" ? "alert" : "status"}>
+      <p role={detail.status === "error" ? "alert" : "status"} className={detail.status === "error" ? "font-medium text-danger" : "text-muted"}>
         {DETAIL_MESSAGES[detail.status]}
       </p>
     );
   }
 
   const { card, photoUrl } = detail;
+  const displayFields = getCardDisplayFields(card);
 
   return (
     <div className="space-y-5">
-      <div className="relative h-56 overflow-hidden rounded-md border border-foreground/20 bg-foreground/5">
+      <div className="relative h-64 overflow-hidden rounded-xl border border-line bg-tint/40">
         <Image
           src={photoUrl}
           alt="저장한 약 사진"
@@ -106,14 +115,14 @@ export function CardDetails({ id }: { id: string }) {
       {editing ? (
         <form onSubmit={saveCard}>
           <fieldset disabled={isSaving} className="min-w-0 space-y-4">
-            <legend className="mb-4 text-lg font-semibold">카드 수정</legend>
+            <legend className="mb-4 text-xl font-bold">카드 수정</legend>
             <CardFields card={card} />
-            {saveError && <p role="alert" className="text-sm font-medium">{saveError}</p>}
+            {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
             <div className="flex flex-wrap gap-3">
-              <button type="submit" className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-40">
+              <button type="submit" className="btn-primary">
                 {isSaving ? "저장 중…" : "변경 저장"}
               </button>
-              <button type="button" onClick={() => setEditing(false)} className="rounded-md border border-foreground/30 px-4 py-2">
+              <button type="button" onClick={() => setEditing(false)} className="btn-secondary">
                 취소
               </button>
             </div>
@@ -121,15 +130,30 @@ export function CardDetails({ id }: { id: string }) {
         </form>
       ) : (
         <>
-          <dl className="space-y-3">
-            {getCardDisplayFields(card).map(({ label, value }) => (
+          <h2 className="break-words text-xl font-bold">
+            <FieldValue value={displayFields[0].value} />
+          </h2>
+          <dl className="space-y-4">
+            {displayFields.slice(1, 3).map(({ label, value }) => (
               <div key={label}>
-                <dt className="font-medium">{label}</dt>
-                <dd className="whitespace-pre-wrap break-words">{value}</dd>
+                <dt className="text-sm font-medium text-muted">{label}</dt>
+                <dd className="whitespace-pre-wrap break-words text-lg">
+                  <FieldValue value={value} />
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="rounded-md border border-foreground/20 bg-foreground/5 p-3 text-sm">
+          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-line bg-white p-3">
+            {displayFields.slice(3).map(({ label, value }) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-sm font-medium text-muted">{label}</dt>
+                <dd className="break-words">
+                  <FieldValue value={value} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="rounded-xl border border-brand/30 bg-tint p-4 font-medium">
             {getCardNotice(card.category)}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -139,7 +163,7 @@ export function CardDetails({ id }: { id: string }) {
                 setSaveError("");
                 setEditing(true);
               }}
-              className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
+              className="btn-secondary"
             >
               수정하기
             </button>

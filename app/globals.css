@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f4fbfb;
+  --foreground: #12303a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-brand: #0b6e6e;
+  --color-brand-dark: #095858;
+  --color-tint: #cff5f2;
+  --color-sky: #2f9be8;
+  --color-line: #b4d3d3;
+  --color-chip: #e3ecee;
+  --color-muted: #456570;
+  --color-danger: #b42318;
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sky);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-lg bg-brand px-5 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-lg border border-brand bg-white px-5 font-semibold text-brand transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-danger {
+    @apply inline-flex min-h-12 items-center justify-center rounded-lg border border-danger bg-white px-5 font-semibold text-danger transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .field {
+    @apply mt-1 block min-h-12 w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-foreground;
+  }
+
+  .panel {
+    @apply rounded-xl border border-line bg-white p-4;
+  }
+
+  .chip {
+    @apply inline-block rounded-full bg-chip px-3 py-0.5 text-sm font-medium text-muted;
+  }
 }

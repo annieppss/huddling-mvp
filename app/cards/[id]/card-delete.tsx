@@ -32,7 +32,7 @@ export function CardDelete({ id }: { id: string }) {
           setError("");
           dialogRef.current?.showModal();
         }}
-        className="rounded-md border border-foreground/30 px-4 py-2 font-medium"
+        className="btn-danger"
       >
         카드 삭제
       </button>
@@ -43,19 +43,19 @@ export function CardDelete({ id }: { id: string }) {
         onCancel={(event) => {
           if (isDeleting) event.preventDefault();
         }}
-        className="m-auto w-md max-w-[calc(100%-2rem)] rounded-lg border border-foreground/20 bg-background p-5 text-foreground backdrop:bg-black/50"
+        className="m-auto w-md max-w-[calc(100%-2rem)] rounded-xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
       >
-        <h2 id="card-delete-title" className="text-lg font-semibold">이 카드를 삭제할까요?</h2>
+        <h2 id="card-delete-title" className="text-xl font-bold">이 카드를 삭제할까요?</h2>
         <p id="card-delete-description" className="mt-2">
           저장된 사진과 설명이 함께 지워져요. 삭제한 카드는 되돌릴 수 없어요.
         </p>
-        {error && <p role="alert" className="mt-3 text-sm font-medium">{error}</p>}
+        {error && <p role="alert" className="mt-3 font-medium text-danger">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             disabled={isDeleting}
-            className="rounded-md border border-foreground/30 px-4 py-2 disabled:opacity-40"
+            className="btn-secondary"
           >
             취소
           </button>
@@ -63,7 +63,7 @@ export function CardDelete({ id }: { id: string }) {
             type="button"
             onClick={() => void confirmDelete()}
             disabled={isDeleting}
-            className="rounded-md bg-red-700 px-4 py-2 font-medium text-white disabled:opacity-40"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-danger px-5 font-semibold text-white disabled:opacity-40"
           >
             {isDeleting ? "삭제 중…" : "삭제 확인"}
           </button>

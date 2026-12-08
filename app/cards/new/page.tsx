@@ -10,11 +10,11 @@ export default function NewCardPage() {
       <Link
         href="/"
         prefetch={false}
-        className="rounded-sm text-sm underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="inline-flex min-h-11 items-center rounded-sm font-medium text-brand underline"
       >
         내 약장으로
       </Link>
-      <h1 className="mb-6 mt-3 text-2xl font-semibold">카드 만들기</h1>
+      <h1 className="mb-6 mt-1 text-2xl font-bold">카드 만들기</h1>
       <CardForm />
     </main>
   );

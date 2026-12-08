@@ -121,7 +121,7 @@ export function CardForm() {
           <label htmlFor="card-photo" className="font-medium">
             약 사진
           </label>
-          <p id="photo-hint" className="mt-1 text-sm">
+          <p id="photo-hint" className="mt-1 text-sm text-muted">
             JPEG, PNG, WebP 사진 1장 · 최대 10MB
           </p>
           <input
@@ -131,18 +131,18 @@ export function CardForm() {
             aria-describedby={photo.status === "error" ? "photo-hint photo-error" : "photo-hint"}
             aria-invalid={photo.status === "error"}
             onChange={choosePhoto}
-            className="mt-2 block w-full min-w-0 rounded-sm text-sm file:mr-2 file:rounded-md file:border-0 file:bg-foreground/10 file:px-3 file:py-2 file:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="mt-2 block w-full min-w-0 rounded-lg border border-dashed border-brand bg-white p-3 text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-tint file:px-4 file:font-semibold file:text-brand"
           />
           {photo.status === "checking" && (
-            <p role="status" className="mt-2 text-sm">사진을 확인하고 있어요.</p>
+            <p role="status" className="mt-2 text-sm text-muted">사진을 확인하고 있어요.</p>
           )}
           {photo.status === "error" && (
-            <p id="photo-error" role="alert" className="mt-2 text-sm font-medium">
+            <p id="photo-error" role="alert" className="mt-2 font-medium text-danger">
               {photo.message}
             </p>
           )}
           {photo.status === "ready" && (
-            <div className="relative mt-3 h-48 overflow-hidden rounded-md border border-foreground/20 bg-foreground/5">
+            <div className="relative mt-3 h-48 overflow-hidden rounded-xl border border-line bg-tint/40">
               <Image
                 src={photo.previewUrl}
                 alt="선택한 사진 미리보기"
@@ -157,11 +157,11 @@ export function CardForm() {
 
         <CardFields />
 
-        {saveError && <p role="alert" className="text-sm font-medium">{saveError}</p>}
+        {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
         <button
           type="submit"
           disabled={photo.status !== "ready" || isSaving}
-          className="w-full rounded-md bg-foreground px-4 py-3 font-medium text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-40"
+          className="btn-primary w-full"
         >
           {isSaving ? "저장 중…" : "저장"}
         </button>

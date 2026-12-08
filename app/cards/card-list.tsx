@@ -50,37 +50,44 @@ export function CardList() {
   }, []);
 
   if (list.status === "loading") {
-    return <p role="status">약장을 불러오는 중이에요.</p>;
+    return <p role="status" className="text-muted">약장을 불러오는 중이에요.</p>;
   }
 
   if (list.status === "error") {
-    return <p role="alert">약장을 불러오지 못했어요. 새로고침해 주세요.</p>;
+    return <p role="alert" className="font-medium text-danger">약장을 불러오지 못했어요. 새로고침해 주세요.</p>;
   }
 
   if (list.cards.length === 0) {
-    return <p>저장한 카드가 없어요.</p>;
+    return (
+      <div className="rounded-xl bg-tint p-6 text-center">
+        <p className="font-semibold">저장한 카드가 없어요.</p>
+        <p className="mt-1 text-muted">약 사진 한 장으로 첫 카드를 만들어 보세요.</p>
+      </div>
+    );
   }
 
   return (
-    <ul aria-label="저장한 카드" className="space-y-3">
+    <ul aria-label="저장한 카드" className="grid grid-cols-2 gap-3">
       {list.cards.map((card) => (
         <li key={card.id}>
           <Link
             href={`/cards/${encodeURIComponent(card.id)}`}
             prefetch={false}
-            className="flex items-center gap-4 rounded-md border border-foreground/20 p-3 hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="block overflow-hidden rounded-xl border border-line bg-white transition-colors hover:border-brand"
           >
-            <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-foreground/5">
+            <div className="relative aspect-square w-full overflow-hidden bg-tint/40">
               <Image
                 src={card.photoUrl}
                 alt="저장한 약 사진"
                 fill
-                sizes="80px"
+                sizes="(max-width: 576px) 50vw, 264px"
                 unoptimized
                 className="object-contain"
               />
             </div>
-            <p className="min-w-0 break-words font-medium">{card.name}</p>
+            <p className="min-w-0 break-words p-3 text-lg font-semibold">
+              {card.name}
+            </p>
           </Link>
         </li>
       ))}

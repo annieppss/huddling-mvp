@@ -91,16 +91,16 @@ export function CardExport({
   }
 
   return (
-    <section aria-labelledby="card-export-heading" className="space-y-3 border-t border-foreground/20 pt-4">
-      <h2 id="card-export-heading" className="text-lg font-semibold">카드 이미지</h2>
+    <section aria-labelledby="card-export-heading" className="space-y-3 rounded-xl bg-tint p-4">
+      <h2 id="card-export-heading" className="text-xl font-bold">카드 이미지</h2>
       {allowedCategory && (
-        <label className="block">
+        <label className="block font-medium">
           분류 근거
           <select
             value={evidence ?? ""}
             onChange={(event) => void saveEvidence(event.currentTarget.value)}
             disabled={pending !== null}
-            className="mt-1 block w-full rounded-md border border-foreground/30 bg-background px-3 py-2 text-foreground"
+            className="field"
           >
             <option value="">선택해 주세요</option>
             {CLASSIFICATION_EVIDENCE_OPTIONS.map((option) => (
@@ -109,14 +109,14 @@ export function CardExport({
           </select>
         </label>
       )}
-      {blockedMessage && <p id="card-export-status" className="text-sm">{blockedMessage}</p>}
-      {error && <p role="alert" className="text-sm font-medium">{error}</p>}
+      {blockedMessage && <p id="card-export-status">{blockedMessage}</p>}
+      {error && <p role="alert" className="font-medium text-danger">{error}</p>}
       <button
         type="button"
         onClick={() => void exportCard()}
         disabled={!evidence || pending !== null}
         aria-describedby={blockedMessage ? "card-export-status" : undefined}
-        className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-40"
+        className="btn-primary w-full"
       >
         {pending === "png" ? "PNG 만드는 중…" : "PNG 내려받기"}
       </button>
