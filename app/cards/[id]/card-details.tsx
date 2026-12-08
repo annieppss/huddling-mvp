@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { CardExport } from "@/app/cards/[id]/card-export";
+import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { getMedicineCard, updateMedicineCard } from "@/app/cards/card.store";
 import type { MedicineCard } from "@/app/cards/card.store";
@@ -51,6 +53,14 @@ export function CardDetails({ id }: { id: string }) {
     };
   }, [id]);
 
+  function showUpdatedCard(card: MedicineCard | undefined) {
+    setDetail((current) => {
+      if (current.status !== "ready") return current;
+
+      return card ? { ...current, card } : { status: "missing" };
+    });
+  }
+
   async function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (detail.status !== "ready" || isSaving) return;
@@ -60,8 +70,7 @@ export function CardDetails({ id }: { id: string }) {
     setSaveError("");
 
     try {
-      const card = await updateMedicineCard(id, fields);
-      setDetail(card ? { ...detail, card } : { status: "missing" });
+      showUpdatedCard(await updateMedicineCard(id, fields));
       setEditing(false);
     } catch {
       setSaveError("변경 내용을 저장하지 못했어요. 다시 눌러 주세요.");
@@ -79,9 +88,6 @@ export function CardDetails({ id }: { id: string }) {
   }
 
   const { card, photoUrl } = detail;
-  const notice = card.category === "의약품 아님"
-    ? "작성자가 적은 내용이며 제품 설명서 확인이 필요합니다"
-    : "작성자가 적은 내용이며 설명서·약사 확인이 필요합니다";
 
   return (
     <div className="space-y-5">
@@ -115,14 +121,7 @@ export function CardDetails({ id }: { id: string }) {
       ) : (
         <>
           <dl className="space-y-3">
-            {[
-              ["이름", card.name || "미확인"],
-              ["용도", card.purpose || "미확인"],
-              ["쓰는 법", card.instructions || "미확인"],
-              ["유통기한", card.expiryDate || "모름"],
-              ["분류", card.category],
-              ["출처", card.source],
-            ].map(([label, value]) => (
+            {getCardDisplayFields(card).map(({ label, value }) => (
               <div key={label}>
                 <dt className="font-medium">{label}</dt>
                 <dd className="whitespace-pre-wrap break-words">{value}</dd>
@@ -130,7 +129,7 @@ export function CardDetails({ id }: { id: string }) {
             ))}
           </dl>
           <p className="rounded-md border border-foreground/20 bg-foreground/5 p-3 text-sm">
-            {notice}
+            {getCardNotice(card.category)}
           </p>
           <button
             type="button"
@@ -142,6 +141,7 @@ export function CardDetails({ id }: { id: string }) {
           >
             수정하기
           </button>
+          <CardExport card={card} onCardChange={showUpdatedCard} />
         </>
       )}
     </div>

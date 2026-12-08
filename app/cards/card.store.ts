@@ -15,6 +15,14 @@ export const CARD_SOURCES = [
   "기억이나 메모",
 ] as const;
 
+export const CLASSIFICATION_EVIDENCE_OPTIONS = [
+  "제품 포장의 표시",
+  "공식 설명서",
+  "약사나 판매자에게 확인",
+] as const;
+
+type ClassificationEvidence = (typeof CLASSIFICATION_EVIDENCE_OPTIONS)[number];
+
 export interface MedicineCard {
   id: string;
   photo: Blob;
@@ -25,9 +33,23 @@ export interface MedicineCard {
   source: (typeof CARD_SOURCES)[number];
   expiryDate: string;
   createdAt: number;
+  classificationEvidence?: ClassificationEvidence;
 }
 
-export type MedicineCardFields = Omit<MedicineCard, "id" | "photo" | "createdAt">;
+export type MedicineCardFields = Pick<
+  MedicineCard,
+  "name" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
+>;
+
+export function isExportableCategory(category: MedicineCard["category"]) {
+  return category === "일반의약품" || category === "의약품 아님";
+}
+
+export function getCardExportEvidence(card: MedicineCard) {
+  if (!isExportableCategory(card.category)) return;
+
+  return CLASSIFICATION_EVIDENCE_OPTIONS.find((option) => option === card.classificationEvidence);
+}
 
 function openCardDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -78,7 +100,10 @@ export function getMedicineCard(id: string): Promise<MedicineCard | undefined> {
   return runCardTransaction("readonly", (store) => store.get(id));
 }
 
-export async function updateMedicineCard(id: string, fields: MedicineCardFields) {
+async function changeMedicineCard(
+  id: string,
+  update: (card: MedicineCard) => MedicineCard,
+) {
   let updatedCard: MedicineCard | undefined;
 
   await runCardTransaction("readwrite", (store) => {
@@ -88,12 +113,35 @@ export async function updateMedicineCard(id: string, fields: MedicineCardFields)
       const existingCard = request.result;
       if (!existingCard) return;
 
-      updatedCard = { ...existingCard, ...fields };
-      store.put(updatedCard);
+      updatedCard = update(existingCard);
+      if (updatedCard !== existingCard) store.put(updatedCard);
     };
 
     return request;
   });
 
   return updatedCard;
+}
+
+export function updateMedicineCard(id: string, fields: MedicineCardFields) {
+  return changeMedicineCard(id, (card) => ({
+    ...card,
+    ...fields,
+    classificationEvidence:
+      card.category === fields.category ? card.classificationEvidence : undefined,
+  }));
+}
+
+export function setCardClassificationEvidence(
+  id: string,
+  expectedCategory: MedicineCard["category"],
+  evidence: ClassificationEvidence | undefined,
+) {
+  return changeMedicineCard(id, (card) => {
+    if (card.category !== expectedCategory || !isExportableCategory(card.category)) {
+      return card;
+    }
+
+    return { ...card, classificationEvidence: evidence };
+  });
 }
