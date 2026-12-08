@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "나만의 MVP",
-  description: "허들링 클럽 MVP 스타터 템플릿",
+  title: "약 설명 카드",
+  description:
+    "선물로 주고받는 약의 이름과 쓰는 법을 사진과 함께 카드 한 장에 남기고, 이미지로 내려받아 건네는 서비스",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
