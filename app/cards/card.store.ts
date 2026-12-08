@@ -88,6 +88,10 @@ export async function addMedicineCard(card: MedicineCard) {
   await runCardTransaction("readwrite", (store) => store.add(card));
 }
 
+export async function deleteMedicineCard(id: string) {
+  await runCardTransaction("readwrite", (store) => store.delete(id));
+}
+
 export async function listMedicineCards(): Promise<MedicineCard[]> {
   const cards: MedicineCard[] = await runCardTransaction("readonly", (store) =>
     store.getAll(),

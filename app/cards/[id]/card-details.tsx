@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { CardDelete } from "@/app/cards/[id]/card-delete";
 import { CardExport } from "@/app/cards/[id]/card-export";
 import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
@@ -131,16 +132,19 @@ export function CardDetails({ id }: { id: string }) {
           <p className="rounded-md border border-foreground/20 bg-foreground/5 p-3 text-sm">
             {getCardNotice(card.category)}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSaveError("");
-              setEditing(true);
-            }}
-            className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
-          >
-            수정하기
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSaveError("");
+                setEditing(true);
+              }}
+              className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
+            >
+              수정하기
+            </button>
+            <CardDelete id={card.id} />
+          </div>
           <CardExport card={card} onCardChange={showUpdatedCard} />
         </>
       )}
