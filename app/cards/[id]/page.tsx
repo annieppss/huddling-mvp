@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CardDetails } from "@/app/cards/[id]/card-details";
-
-export const metadata: Metadata = { title: "카드 상세 | 약 설명 카드" };
 
 export default function CardPage({ params }: PageProps<"/cards/[id]">) {
   return (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "약 설명 카드",
+  title: "이게뭐약?",
   description:
     "선물로 주고받는 약의 이름과 쓰는 법을 사진과 함께 카드 한 장에 남기고, 이미지로 내려받아 건네는 서비스",
 };

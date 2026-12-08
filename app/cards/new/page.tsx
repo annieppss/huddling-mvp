@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { CardForm } from "@/app/cards/new/card-form";
-
-export const metadata: Metadata = { title: "카드 만들기 | 약 설명 카드" };
 
 export default function NewCardPage() {
   return (
