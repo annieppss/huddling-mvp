@@ -27,6 +27,8 @@ export interface MedicineCard {
   createdAt: number;
 }
 
+export type MedicineCardFields = Omit<MedicineCard, "id" | "photo" | "createdAt">;
+
 function openCardDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, 1);
@@ -70,4 +72,28 @@ export async function listMedicineCards(): Promise<MedicineCard[]> {
   );
 
   return cards.sort((first, second) => second.createdAt - first.createdAt);
+}
+
+export function getMedicineCard(id: string): Promise<MedicineCard | undefined> {
+  return runCardTransaction("readonly", (store) => store.get(id));
+}
+
+export async function updateMedicineCard(id: string, fields: MedicineCardFields) {
+  let updatedCard: MedicineCard | undefined;
+
+  await runCardTransaction("readwrite", (store) => {
+    const request: IDBRequest<MedicineCard | undefined> = store.get(id);
+
+    request.onsuccess = () => {
+      const existingCard = request.result;
+      if (!existingCard) return;
+
+      updatedCard = { ...existingCard, ...fields };
+      store.put(updatedCard);
+    };
+
+    return request;
+  });
+
+  return updatedCard;
 }

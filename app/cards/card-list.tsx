@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listMedicineCards } from "@/app/cards/card.store";
 
@@ -63,21 +64,24 @@ export function CardList() {
   return (
     <ul aria-label="저장한 카드" className="space-y-3">
       {list.cards.map((card) => (
-        <li
-          key={card.id}
-          className="flex items-center gap-4 rounded-md border border-foreground/20 p-3"
-        >
-          <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-foreground/5">
-            <Image
-              src={card.photoUrl}
-              alt="저장한 약 사진"
-              fill
-              sizes="80px"
-              unoptimized
-              className="object-contain"
-            />
-          </div>
-          <p className="min-w-0 break-words font-medium">{card.name}</p>
+        <li key={card.id}>
+          <Link
+            href={`/cards/${encodeURIComponent(card.id)}`}
+            prefetch={false}
+            className="flex items-center gap-4 rounded-md border border-foreground/20 p-3 hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-foreground/5">
+              <Image
+                src={card.photoUrl}
+                alt="저장한 약 사진"
+                fill
+                sizes="80px"
+                unoptimized
+                className="object-contain"
+              />
+            </div>
+            <p className="min-w-0 break-words font-medium">{card.name}</p>
+          </Link>
         </li>
       ))}
     </ul>

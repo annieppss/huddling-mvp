@@ -4,26 +4,16 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import {
-  addMedicineCard,
-  CARD_CATEGORIES,
-  CARD_SOURCES,
-} from "@/app/cards/card.store";
+import { CardFields, readCardFields } from "@/app/cards/card-fields";
+import { addMedicineCard } from "@/app/cards/card.store";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_SIZE = 10_000_000;
-const FIELD_CLASS =
-  "mt-1 block w-full min-w-0 rounded-md border border-foreground/30 bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2";
 
 type PhotoSelection =
   | { status: "empty" | "checking" }
   | { status: "error"; message: string }
   | { status: "ready"; file: File; previewUrl: string };
-
-function readOptionalText(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === "string" && value.trim() ? value : "";
-}
 
 export function CardForm() {
   const router = useRouter();
@@ -111,16 +101,7 @@ export function CardForm() {
       await addMedicineCard({
         id: crypto.randomUUID(),
         photo: photo.file.slice(0, photo.file.size, photo.file.type),
-        name: readOptionalText(form, "name"),
-        purpose: readOptionalText(form, "purpose"),
-        instructions: readOptionalText(form, "instructions"),
-        expiryDate: readOptionalText(form, "expiryDate"),
-        category:
-          CARD_CATEGORIES.find((category) => category === form.get("category")) ??
-          CARD_CATEGORIES[0],
-        source:
-          CARD_SOURCES.find((source) => source === form.get("source")) ??
-          CARD_SOURCES[0],
+        ...readCardFields(form),
         createdAt: Date.now(),
       });
     } catch {
@@ -174,38 +155,7 @@ export function CardForm() {
           )}
         </div>
 
-        <label className="block">
-          이름 (선택)
-          <input name="name" className={FIELD_CLASS} />
-        </label>
-        <label className="block">
-          용도 (선택)
-          <input name="purpose" className={FIELD_CLASS} />
-        </label>
-        <label className="block">
-          쓰는 법 (선택)
-          <input name="instructions" className={FIELD_CLASS} />
-        </label>
-        <label className="block">
-          유통기한 (선택)
-          <input name="expiryDate" type="date" className={FIELD_CLASS} />
-        </label>
-        <label className="block">
-          분류
-          <select name="category" defaultValue={CARD_CATEGORIES[0]} className={FIELD_CLASS}>
-            {CARD_CATEGORIES.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          출처
-          <select name="source" defaultValue={CARD_SOURCES[0]} className={FIELD_CLASS}>
-            {CARD_SOURCES.map((source) => (
-              <option key={source}>{source}</option>
-            ))}
-          </select>
-        </label>
+        <CardFields />
 
         {saveError && <p role="alert" className="text-sm font-medium">{saveError}</p>}
         <button
