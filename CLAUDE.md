@@ -9,7 +9,7 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 
 ### 기술 스택
 - Next.js (App Router, TypeScript) + Tailwind CSS
-- 배포: 제출·공유 주소는 Vercel(`https://huddling-mvp-igemwoyak.vercel.app/`)이에요. Render(`https://huddling-mvp.onrender.com/`)는 예비 주소예요. 둘 다 GitHub `main`에 푸시하면 자동으로 다시 배포돼요.
+- 배포: Vercel(`https://huddling-mvp-igemwoyak.vercel.app/`)만 써요. GitHub `main`에 푸시하면 자동으로 다시 배포돼요. Render는 쓰지 않아요.
 - 저장: 브라우저의 IndexedDB (로그인 없음). Supabase 프로젝트는 만들어 뒀지만 아직 쓰지 않아요.
 
 ### 기본 규칙
