@@ -32,7 +32,7 @@ export function CardDelete({ id }: { id: string }) {
           setError("");
           dialogRef.current?.showModal();
         }}
-        className="btn-danger"
+        className="btn-danger w-full"
       >
         카드 삭제
       </button>

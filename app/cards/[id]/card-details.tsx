@@ -153,22 +153,22 @@ export function CardDetails({ id }: { id: string }) {
               </div>
             ))}
           </dl>
-          <p className="rounded-xl border border-brand/30 bg-tint p-4 font-medium">
-            {getCardNotice(card.category)}
-          </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="space-y-6">
             <button
               type="button"
               onClick={() => {
                 setSaveError("");
                 setEditing(true);
               }}
-              className="btn-secondary"
+              className="btn-secondary w-full"
             >
               수정하기
             </button>
             <CardDelete id={card.id} />
           </div>
+          <p className="rounded-xl border border-brand/30 bg-tint p-4 font-medium">
+            {getCardNotice(card.category)}
+          </p>
           <CardExport card={card} onCardChange={showUpdatedCard} />
         </>
       )}

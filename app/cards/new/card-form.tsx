@@ -121,8 +121,11 @@ export function CardForm() {
           <label htmlFor="card-photo" className="font-medium">
             약 사진
           </label>
-          <p id="photo-hint" className="mt-1 text-sm text-muted">
-            JPEG, PNG, WebP 사진 1장 · 최대 10MB
+          <p id="photo-hint" className="mt-1 text-muted">
+            <span className="block font-medium text-foreground">
+              사진 한 장이면 저장할 수 있어요
+            </span>
+            JPEG, PNG, WebP · 최대 10MB
           </p>
           <input
             id="card-photo"
@@ -131,10 +134,10 @@ export function CardForm() {
             aria-describedby={photo.status === "error" ? "photo-hint photo-error" : "photo-hint"}
             aria-invalid={photo.status === "error"}
             onChange={choosePhoto}
-            className="mt-2 block w-full min-w-0 rounded-lg border border-dashed border-brand bg-white p-3 text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-tint file:px-4 file:font-semibold file:text-brand"
+            className="mt-2 block w-full min-w-0 rounded-lg border border-dashed border-brand bg-white p-3 text-base file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-tint file:px-4 file:font-semibold file:text-brand"
           />
           {photo.status === "checking" && (
-            <p role="status" className="mt-2 text-sm text-muted">사진을 확인하고 있어요.</p>
+            <p role="status" className="mt-2 text-muted">사진을 확인하고 있어요.</p>
           )}
           {photo.status === "error" && (
             <p id="photo-error" role="alert" className="mt-2 font-medium text-danger">
@@ -158,9 +161,15 @@ export function CardForm() {
         <CardFields />
 
         {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
+        {photo.status !== "ready" && !isSaving && (
+          <p id="save-hint" className="text-muted">
+            사진을 고르면 저장할 수 있어요.
+          </p>
+        )}
         <button
           type="submit"
           disabled={photo.status !== "ready" || isSaving}
+          aria-describedby={photo.status !== "ready" && !isSaving ? "save-hint" : undefined}
           className="btn-primary w-full"
         >
           {isSaving ? "저장 중…" : "저장"}
