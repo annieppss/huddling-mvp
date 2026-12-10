@@ -99,7 +99,7 @@ export async function createCardPng(card: MedicineCard) {
   const noticeTexts = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
   await loadFonts(
     [
-      "약 설명 카드",
+      "뭐약기록",
       ...displayFields.flatMap(({ label, value }) => [label, value]),
       ...noticeTexts,
     ].join(""),
@@ -132,7 +132,7 @@ export async function createCardPng(card: MedicineCard) {
   context.textBaseline = "top";
   context.fillStyle = BRAND_COLOR;
   context.font = `bold 40px ${FONT_FAMILY}`;
-  context.fillText("약 설명 카드", PADDING, 30);
+  context.fillText("뭐약기록", PADDING, 30);
   context.fillRect(PADDING, 84, CONTENT_WIDTH, 3);
 
   const photo = await createImageBitmap(card.photo);

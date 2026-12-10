@@ -119,7 +119,7 @@ export function CardForm() {
         createdAt: Date.now(),
       });
     } catch {
-      setSaveError("이 브라우저에 카드를 저장하지 못했어요. 다시 눌러 주세요.");
+      setSaveError("이 브라우저에 뭐약기록을 저장하지 못했어요. 다시 눌러 주세요.");
       saving.current = false;
       setIsSaving(false);
       return;

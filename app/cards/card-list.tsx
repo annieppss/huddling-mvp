@@ -60,14 +60,14 @@ export function CardList() {
   if (list.cards.length === 0) {
     return (
       <div className="rounded-xl bg-tint p-6 text-center">
-        <p className="font-semibold">저장한 카드가 없어요.</p>
-        <p className="mt-1 text-muted">약 사진 한 장으로 첫 카드를 만들어 보세요.</p>
+        <p className="font-semibold">저장한 뭐약기록이 없어요.</p>
+        <p className="mt-1 text-muted">약 사진 한 장으로 첫 뭐약기록을 만들어 보세요.</p>
       </div>
     );
   }
 
   return (
-    <ul aria-label="저장한 카드" className="grid grid-cols-2 gap-3">
+    <ul aria-label="저장한 뭐약기록" className="grid grid-cols-2 gap-3">
       {list.cards.map((card) => (
         <li key={card.id}>
           <Link

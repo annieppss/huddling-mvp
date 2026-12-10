@@ -18,7 +18,7 @@ export function CardDelete({ id }: { id: string }) {
       dialogRef.current?.close();
       router.replace("/");
     } catch {
-      setError("카드를 지우지 못했어요. 다시 눌러 주세요.");
+      setError("뭐약기록을 지우지 못했어요. 다시 눌러 주세요.");
     } finally {
       setIsDeleting(false);
     }
@@ -34,7 +34,7 @@ export function CardDelete({ id }: { id: string }) {
         }}
         className="btn-danger w-full"
       >
-        카드 삭제
+        뭐약기록 삭제
       </button>
       <dialog
         ref={dialogRef}
@@ -45,9 +45,9 @@ export function CardDelete({ id }: { id: string }) {
         }}
         className="m-auto w-md max-w-[calc(100%-32px)] rounded-xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
       >
-        <h2 id="card-delete-title" className="text-xl font-bold">이 카드를 삭제할까요?</h2>
+        <h2 id="card-delete-title" className="text-xl font-bold">이 뭐약기록을 삭제할까요?</h2>
         <p id="card-delete-description" className="mt-2">
-          저장된 사진과 설명이 함께 지워져요. 삭제한 카드는 되돌릴 수 없어요.
+          저장된 사진과 설명이 함께 지워져요. 삭제한 뭐약기록은 되돌릴 수 없어요.
         </p>
         {error && <p role="alert" className="mt-3 font-medium text-danger">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-3">

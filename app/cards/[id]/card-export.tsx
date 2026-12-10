@@ -10,15 +10,15 @@ import {
 import type { MedicineCard } from "@/app/cards/card.store";
 
 const BLOCKED_MESSAGES = {
-  처방약: "처방약 카드는 PNG로 내려받을 수 없어요.",
-  모름: "분류가 모름인 카드는 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
+  처방약: "처방약 뭐약기록은 PNG로 내려받을 수 없어요.",
+  모름: "분류가 모름인 뭐약기록은 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
 };
 
 function downloadPng(png: Blob) {
   const url = URL.createObjectURL(png);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "약-설명-카드.png";
+  link.download = "뭐약기록.png";
   document.body.append(link);
   link.click();
   link.remove();
@@ -70,7 +70,7 @@ export function CardExport({
 
       const savedEvidence = getCardExportEvidence(latest);
       if (latest.category !== card.category || savedEvidence !== evidence) {
-        setError("분류나 근거가 바뀌었어요. 카드 내용을 확인해 주세요.");
+        setError("분류나 근거가 바뀌었어요. 뭐약기록 내용을 확인해 주세요.");
         return;
       }
 
@@ -78,7 +78,7 @@ export function CardExport({
       const current = await getMedicineCard(latest.id);
       if (!current || current.category !== latest.category || getCardExportEvidence(current) !== savedEvidence) {
         onCardChange(current);
-        setError("분류나 근거가 바뀌었어요. 카드 내용을 확인해 주세요.");
+        setError("분류나 근거가 바뀌었어요. 뭐약기록 내용을 확인해 주세요.");
         return;
       }
 
@@ -92,7 +92,7 @@ export function CardExport({
 
   return (
     <section aria-labelledby="card-export-heading" className="space-y-3 rounded-xl bg-tint p-4">
-      <h2 id="card-export-heading" className="text-xl font-bold">카드 이미지</h2>
+      <h2 id="card-export-heading" className="text-xl font-bold">뭐약기록 이미지</h2>
       {allowedCategory && (
         <label className="block font-medium">
           분류 근거

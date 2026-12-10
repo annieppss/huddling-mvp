@@ -15,9 +15,9 @@ type CardDetailState =
   | { status: "ready"; card: MedicineCard; photoUrl: string };
 
 const DETAIL_MESSAGES = {
-  loading: "카드를 불러오는 중이에요.",
-  missing: "이 브라우저에서 열 수 있는 카드가 없어요. 내 약장으로 돌아가 주세요.",
-  error: "카드를 불러오지 못했어요. 새로고침해 주세요.",
+  loading: "뭐약기록을 불러오는 중이에요.",
+  missing: "이 브라우저에서 열 수 있는 뭐약기록이 없어요. 내 약장으로 돌아가 주세요.",
+  error: "뭐약기록을 불러오지 못했어요. 새로고침해 주세요.",
 };
 
 function FieldValue({ value }: { value: string }) {
@@ -115,7 +115,7 @@ export function CardDetails({ id }: { id: string }) {
       {editing ? (
         <form onSubmit={saveCard}>
           <fieldset disabled={isSaving} className="min-w-0 space-y-4">
-            <legend className="mb-4 text-xl font-bold">카드 수정</legend>
+            <legend className="mb-4 text-xl font-bold">뭐약기록 수정</legend>
             <CardFields card={card} />
             {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
             <div className="flex flex-wrap gap-3">
