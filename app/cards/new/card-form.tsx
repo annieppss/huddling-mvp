@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { addMedicineCard } from "@/app/cards/card.store";
@@ -23,17 +23,31 @@ export function CardForm() {
   const photoRequest = useRef(0);
   const currentPreview = useRef<string | null>(null);
   const saving = useRef(false);
+  // Changing the key remounts the form, which clears every input including the file.
+  const [formKey, setFormKey] = useState(0);
+
+  const startEmptyForm = useCallback(() => {
+    photoRequest.current += 1;
+
+    if (currentPreview.current) {
+      URL.revokeObjectURL(currentPreview.current);
+      currentPreview.current = null;
+    }
+
+    saving.current = false;
+    setFormKey((key) => key + 1);
+    setPhoto({ status: "empty" });
+    setSaveError("");
+    setIsSaving(false);
+  }, []);
 
   useEffect(() => {
+    // Next.js keeps a page that was left alive and shows it again as it was.
+    // Clearing the form when the page is hidden makes every new record start empty.
     return () => {
-      photoRequest.current += 1;
-
-      if (currentPreview.current) {
-        URL.revokeObjectURL(currentPreview.current);
-        currentPreview.current = null;
-      }
+      startEmptyForm();
     };
-  }, []);
+  }, [startEmptyForm]);
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const request = ++photoRequest.current;
@@ -115,7 +129,7 @@ export function CardForm() {
   }
 
   return (
-    <form onSubmit={saveCard}>
+    <form key={formKey} onSubmit={saveCard}>
       <fieldset disabled={isSaving} className="min-w-0 space-y-4">
         <div>
           <label htmlFor="card-photo" className="font-medium">
