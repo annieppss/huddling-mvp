@@ -161,7 +161,7 @@ export function ExpiryDatePicker({
         className="field mt-1 flex items-center justify-between gap-3 text-left disabled:cursor-not-allowed disabled:opacity-40"
       >
         <span className={value ? "" : "text-muted"}>{value || "날짜를 골라 주세요"}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 shrink-0 text-brand-ink" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
@@ -220,14 +220,14 @@ export function ExpiryDatePicker({
                   className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-lg font-bold"
                 >
                   <span id={titleId}>{viewYear}년 {viewMonth + 1}월</span>
-                  <span className="text-brand"><ChevronIcon direction="right" small /></span>
+                  <span className="text-brand-ink"><ChevronIcon direction="right" small /></span>
                 </button>
                 <div className="flex">
                   <button
                     type="button"
                     onClick={() => moveMonth(-1)}
                     aria-label="이전 달"
-                    className="flex size-11 items-center justify-center rounded-full text-brand transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -235,7 +235,7 @@ export function ExpiryDatePicker({
                     type="button"
                     onClick={() => moveMonth(1)}
                     aria-label="다음 달"
-                    className="flex size-11 items-center justify-center rounded-full text-brand transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="right" />
                   </button>
@@ -271,9 +271,9 @@ export function ExpiryDatePicker({
                       }}
                       className={`mx-auto flex size-11 items-center justify-center rounded-full text-lg transition-colors ${
                         isSelected
-                          ? "bg-brand/25 font-bold text-brand"
+                          ? "bg-brand/25 font-bold text-brand-ink"
                           : isToday
-                            ? "font-semibold text-brand hover:bg-foreground/10"
+                            ? "font-semibold text-brand-ink hover:bg-foreground/10"
                             : "hover:bg-foreground/10"
                       }`}
                     >
@@ -293,14 +293,14 @@ export function ExpiryDatePicker({
                   className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-lg font-bold"
                 >
                   <span id={titleId}>{viewYear}년</span>
-                  <span className="text-brand"><ChevronIcon direction="down" small /></span>
+                  <span className="text-brand-ink"><ChevronIcon direction="down" small /></span>
                 </button>
                 <div className="flex">
                   <button
                     type="button"
                     onClick={() => setViewYear((year) => clampYear(year - 1))}
                     aria-label="이전 해"
-                    className="flex size-11 items-center justify-center rounded-full text-brand transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -308,7 +308,7 @@ export function ExpiryDatePicker({
                     type="button"
                     onClick={() => setViewYear((year) => clampYear(year + 1))}
                     aria-label="다음 해"
-                    className="flex size-11 items-center justify-center rounded-full text-brand transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="right" />
                   </button>
@@ -322,7 +322,7 @@ export function ExpiryDatePicker({
                     onClick={() => chooseMonth(month)}
                     aria-pressed={month === viewMonth}
                     className={`min-h-12 rounded-full text-lg transition-colors ${
-                      month === viewMonth ? "bg-brand/25 font-bold text-brand" : "hover:bg-foreground/10"
+                      month === viewMonth ? "bg-brand/25 font-bold text-brand-ink" : "hover:bg-foreground/10"
                     }`}
                   >
                     {month + 1}월

@@ -148,7 +148,7 @@ export function CardForm() {
             aria-describedby={photo.status === "error" ? "photo-hint photo-error" : "photo-hint"}
             aria-invalid={photo.status === "error"}
             onChange={choosePhoto}
-            className="mt-2 block w-full min-w-0 rounded-lg border border-dashed border-brand bg-surface p-3 text-base file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-tint file:px-4 file:font-semibold file:text-brand"
+            className="mt-2 block w-full min-w-0 rounded-lg border border-dashed border-brand-ink bg-surface p-3 text-base file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-tint file:px-4 file:font-semibold file:text-brand-ink"
           />
           {photo.status === "checking" && (
             <p role="status" className="mt-2 text-muted">사진을 확인하고 있어요.</p>

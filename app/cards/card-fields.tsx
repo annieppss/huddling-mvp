@@ -58,7 +58,7 @@ export function CardFields({ card }: { card?: MedicineCardFields }) {
             type="checkbox"
             checked={expiryUnknown}
             onChange={(event) => setExpiryUnknown(event.currentTarget.checked)}
-            className="size-6 shrink-0 accent-brand"
+            className="size-6 shrink-0 accent-brand-ink"
           />
           유통기한을 몰라요
         </label>

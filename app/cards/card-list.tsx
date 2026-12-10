@@ -73,7 +73,7 @@ export function CardList() {
           <Link
             href={`/cards/${encodeURIComponent(card.id)}`}
             prefetch={false}
-            className="block overflow-hidden rounded-xl border border-line-subtle bg-surface transition-colors hover:border-brand"
+            className="block overflow-hidden rounded-xl border border-line-subtle bg-surface transition-colors hover:border-brand-ink"
           >
             <div className="relative aspect-square w-full overflow-hidden bg-tint/40">
               <Image

@@ -13,18 +13,19 @@ const FIELD_LINE_HEIGHT = Math.round((FIELD_FONT_SIZE * 130) / 100);
 const NOTICE_LINE_HEIGHT = Math.round((NOTICE_FONT_SIZE * 140) / 100);
 const LABEL_HEIGHT = Math.round((LABEL_FONT_SIZE * 140) / 100);
 const FIELD_GAP = 22;
-const FONT_FAMILY = '"SUIT Variable", system-ui, sans-serif';
+const FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", system-ui, sans-serif';
 const FIELD_FONT = `${FIELD_FONT_SIZE}px ${FONT_FAMILY}`;
 const LABEL_FONT = `bold ${LABEL_FONT_SIZE}px ${FONT_FAMILY}`;
 const NOTICE_FONT = `600 ${NOTICE_FONT_SIZE}px ${FONT_FAMILY}`;
-const BACKGROUND_COLOR = "#121212";
-const TEXT_COLOR = "#ffffff";
-const MUTED_COLOR = "#b3b3b3";
-const BRAND_COLOR = "#35d6c5";
-const TINT_COLOR = "#133b37";
-const LINE_COLOR = "#3a3a3a";
-const CHIP_COLOR = "#2a2a2a";
-const PHOTO_BACKGROUND_COLOR = "#1f1f1f";
+const BACKGROUND_COLOR = "#ffffff";
+const TEXT_COLOR = "#212124";
+const MUTED_COLOR = "#646a73";
+const BRAND_COLOR = "#ff6f0f";
+const BRAND_INK_COLOR = "#c24400";
+const TINT_COLOR = "#fff5f0";
+const LINE_COLOR = "#eaebee";
+const CHIP_COLOR = "#eaebee";
+const PHOTO_BACKGROUND_COLOR = "#f7f8fa";
 const CHIP_VALUES = ["미확인", "모름"];
 
 async function loadFonts(text: string) {
@@ -130,9 +131,10 @@ export async function createCardPng(card: MedicineCard) {
   context.fillStyle = BACKGROUND_COLOR;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.textBaseline = "top";
-  context.fillStyle = BRAND_COLOR;
+  context.fillStyle = BRAND_INK_COLOR;
   context.font = `bold 40px ${FONT_FAMILY}`;
   context.fillText("뭐약기록", PADDING, 30);
+  context.fillStyle = BRAND_COLOR;
   context.fillRect(PADDING, 84, CONTENT_WIDTH, 3);
 
   const photo = await createImageBitmap(card.photo);
