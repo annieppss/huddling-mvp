@@ -101,7 +101,7 @@ export function CardDetails({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="relative h-64 overflow-hidden rounded-xl border border-line bg-tint/40">
+      <div className="relative h-64 overflow-hidden rounded-xl border border-line-subtle bg-tint/40">
         <Image
           src={photoUrl}
           alt="저장한 약 사진"
@@ -143,7 +143,7 @@ export function CardDetails({ id }: { id: string }) {
               </div>
             ))}
           </dl>
-          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-line bg-white p-3">
+          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-line-subtle bg-surface p-3">
             {displayFields.slice(3).map(({ label, value }) => (
               <div key={label} className="min-w-0">
                 <dt className="text-sm font-medium text-muted">{label}</dt>

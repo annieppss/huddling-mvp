@@ -17,14 +17,14 @@ const FONT_FAMILY = '"SUIT Variable", system-ui, sans-serif';
 const FIELD_FONT = `${FIELD_FONT_SIZE}px ${FONT_FAMILY}`;
 const LABEL_FONT = `bold ${LABEL_FONT_SIZE}px ${FONT_FAMILY}`;
 const NOTICE_FONT = `600 ${NOTICE_FONT_SIZE}px ${FONT_FAMILY}`;
-const BACKGROUND_COLOR = "#f4fbfb";
-const TEXT_COLOR = "#12303a";
-const MUTED_COLOR = "#456570";
-const BRAND_COLOR = "#0b6e6e";
-const TINT_COLOR = "#cff5f2";
-const LINE_COLOR = "#b4d3d3";
-const CHIP_COLOR = "#e3ecee";
-const PHOTO_BACKGROUND_COLOR = "#e6f7f6";
+const BACKGROUND_COLOR = "#121212";
+const TEXT_COLOR = "#ffffff";
+const MUTED_COLOR = "#b3b3b3";
+const BRAND_COLOR = "#35d6c5";
+const TINT_COLOR = "#133b37";
+const LINE_COLOR = "#3a3a3a";
+const CHIP_COLOR = "#2a2a2a";
+const PHOTO_BACKGROUND_COLOR = "#1f1f1f";
 const CHIP_VALUES = ["미확인", "모름"];
 
 async function loadFonts(text: string) {

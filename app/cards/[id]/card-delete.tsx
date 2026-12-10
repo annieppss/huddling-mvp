@@ -43,7 +43,7 @@ export function CardDelete({ id }: { id: string }) {
         onCancel={(event) => {
           if (isDeleting) event.preventDefault();
         }}
-        className="m-auto w-md max-w-[calc(100%-32px)] rounded-xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
+        className="m-auto w-md max-w-[calc(100%-32px)] rounded-xl border border-line-subtle bg-surface p-5 text-foreground backdrop:bg-black/50"
       >
         <h2 id="card-delete-title" className="text-xl font-bold">이 뭐약기록을 삭제할까요?</h2>
         <p id="card-delete-description" className="mt-2">
@@ -63,7 +63,7 @@ export function CardDelete({ id }: { id: string }) {
             type="button"
             onClick={() => void confirmDelete()}
             disabled={isDeleting}
-            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-danger px-5 font-semibold text-white disabled:opacity-40"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-danger px-5 font-semibold text-on-danger disabled:opacity-40"
           >
             {isDeleting ? "삭제 중…" : "삭제 확인"}
           </button>
