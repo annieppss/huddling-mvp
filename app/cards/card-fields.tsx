@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
+import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 
 const FIELD_CLASS = "field";
 
@@ -26,6 +27,7 @@ export function readCardFields(form: FormData): MedicineCardFields {
 
 export function CardFields({ card }: { card?: MedicineCardFields }) {
   const [expiryUnknown, setExpiryUnknown] = useState(!card?.expiryDate);
+  const expiryLabelId = useId();
 
   return (
     <>
@@ -42,16 +44,15 @@ export function CardFields({ card }: { card?: MedicineCardFields }) {
         <input name="instructions" defaultValue={card?.instructions} className={FIELD_CLASS} />
       </label>
       <div className="space-y-2">
-        <label className="block font-medium">
-          유통기한 (선택)
-          <input
+        <div>
+          <span id={expiryLabelId} className="block font-medium">유통기한 (선택)</span>
+          <ExpiryDatePicker
             name="expiryDate"
-            type="date"
+            labelId={expiryLabelId}
             defaultValue={card?.expiryDate}
             disabled={expiryUnknown}
-            className={`${FIELD_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
           />
-        </label>
+        </div>
         <label className="flex min-h-12 items-center gap-3 font-medium">
           <input
             type="checkbox"

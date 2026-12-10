@@ -88,3 +88,25 @@ body {
     @apply inline-block rounded-full bg-chip px-3 py-[2px] text-sm font-medium text-muted;
   }
 }
+
+.sheet[open] {
+  animation: sheet-up 200ms ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] {
+    animation: none;
+  }
+}
