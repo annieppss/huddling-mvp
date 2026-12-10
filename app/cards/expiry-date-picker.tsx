@@ -271,7 +271,7 @@ export function ExpiryDatePicker({
                       }}
                       className={`mx-auto flex size-11 items-center justify-center rounded-full text-lg transition-colors ${
                         isSelected
-                          ? "bg-brand/25 font-bold text-brand-ink"
+                          ? "bg-brand font-bold text-on-brand"
                           : isToday
                             ? "font-semibold text-brand-ink hover:bg-foreground/10"
                             : "hover:bg-foreground/10"
@@ -322,7 +322,7 @@ export function ExpiryDatePicker({
                     onClick={() => chooseMonth(month)}
                     aria-pressed={month === viewMonth}
                     className={`min-h-12 rounded-full text-lg transition-colors ${
-                      month === viewMonth ? "bg-brand/25 font-bold text-brand-ink" : "hover:bg-foreground/10"
+                      month === viewMonth ? "bg-brand font-bold text-on-brand" : "hover:bg-foreground/10"
                     }`}
                   >
                     {month + 1}월
