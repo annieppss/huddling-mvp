@@ -12,7 +12,7 @@ export default function Home() {
           prefetch={false}
           className="btn-primary shrink-0"
         >
-          카드 만들기
+          뭐약기록
         </Link>
       </header>
       <CardList />
