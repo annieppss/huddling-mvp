@@ -17,8 +17,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-brand: #c94d00;
-  --color-brand-hover: #ad4100;
+  --color-brand: #ff6f0f;
+  --color-brand-hover: #e86300;
   --color-brand-ink: #c24400;
   --color-on-brand: #ffffff;
   --color-surface: #f7f8fa;
