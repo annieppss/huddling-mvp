@@ -16,7 +16,7 @@ type CardDetailState =
 
 const DETAIL_MESSAGES = {
   loading: "카드를 불러오는 중이에요.",
-  missing: "이 브라우저에 저장된 카드가 없어요. 내 약장으로 돌아가 주세요.",
+  missing: "이 브라우저에서 열 수 있는 카드가 없어요. 내 약장으로 돌아가 주세요.",
   error: "카드를 불러오지 못했어요. 새로고침해 주세요.",
 };
 
