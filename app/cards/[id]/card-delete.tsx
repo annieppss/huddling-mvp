@@ -43,7 +43,7 @@ export function CardDelete({ id }: { id: string }) {
         onCancel={(event) => {
           if (isDeleting) event.preventDefault();
         }}
-        className="m-auto w-md max-w-[calc(100%-2rem)] rounded-xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
+        className="m-auto w-md max-w-[calc(100%-32px)] rounded-xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
       >
         <h2 id="card-delete-title" className="text-xl font-bold">이 카드를 삭제할까요?</h2>
         <p id="card-delete-description" className="mt-2">

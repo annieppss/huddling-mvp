@@ -6,13 +6,17 @@ const PADDING = 44;
 const CONTENT_WIDTH = WIDTH - PADDING * 2;
 const PHOTO_TOP = 104;
 const PHOTO_HEIGHT = 290;
-const FIELD_LINE_HEIGHT = 36;
-const NOTICE_LINE_HEIGHT = 34;
+const FIELD_FONT_SIZE = 28;
+const NOTICE_FONT_SIZE = 25;
+const LABEL_FONT_SIZE = 23;
+const FIELD_LINE_HEIGHT = Math.round((FIELD_FONT_SIZE * 130) / 100);
+const NOTICE_LINE_HEIGHT = Math.round((NOTICE_FONT_SIZE * 140) / 100);
+const LABEL_HEIGHT = Math.round((LABEL_FONT_SIZE * 140) / 100);
 const FIELD_GAP = 22;
-const LABEL_HEIGHT = 32;
-const FONT_FAMILY = '"Pretendard Variable", Pretendard, system-ui, sans-serif';
-const FIELD_FONT = `28px ${FONT_FAMILY}`;
-const NOTICE_FONT = `600 25px ${FONT_FAMILY}`;
+const FONT_FAMILY = '"SUIT Variable", system-ui, sans-serif';
+const FIELD_FONT = `${FIELD_FONT_SIZE}px ${FONT_FAMILY}`;
+const LABEL_FONT = `bold ${LABEL_FONT_SIZE}px ${FONT_FAMILY}`;
+const NOTICE_FONT = `600 ${NOTICE_FONT_SIZE}px ${FONT_FAMILY}`;
 const BACKGROUND_COLOR = "#f4fbfb";
 const TEXT_COLOR = "#12303a";
 const MUTED_COLOR = "#456570";
@@ -26,9 +30,9 @@ const CHIP_VALUES = ["미확인", "모름"];
 async function loadFonts(text: string) {
   try {
     await Promise.all([
-      document.fonts.load(`28px ${FONT_FAMILY}`, text),
-      document.fonts.load(`bold 28px ${FONT_FAMILY}`, text),
-      document.fonts.load(`600 25px ${FONT_FAMILY}`, text),
+      document.fonts.load(FIELD_FONT, text),
+      document.fonts.load(LABEL_FONT, text),
+      document.fonts.load(NOTICE_FONT, text),
     ]);
   } catch {
     // 글꼴을 못 불러오면 시스템 글꼴로 그려요.
@@ -134,14 +138,16 @@ export async function createCardPng(card: MedicineCard) {
   const photo = await createImageBitmap(card.photo);
   try {
     const scale = Math.min(CONTENT_WIDTH / photo.width, PHOTO_HEIGHT / photo.height);
-    const photoWidth = photo.width * scale;
-    const photoHeight = photo.height * scale;
+    const photoWidth = Math.max(1, Math.round(photo.width * scale));
+    const photoHeight = Math.max(1, Math.round(photo.height * scale));
+    const photoLeft = Math.round((WIDTH - photoWidth) / 2);
+    const photoTop = PHOTO_TOP + Math.round((PHOTO_HEIGHT - photoHeight) / 2);
     fillRoundRect(context, PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16, PHOTO_BACKGROUND_COLOR, LINE_COLOR);
     context.save();
     context.beginPath();
     context.roundRect(PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16);
     context.clip();
-    context.drawImage(photo, (WIDTH - photoWidth) / 2, PHOTO_TOP + (PHOTO_HEIGHT - photoHeight) / 2, photoWidth, photoHeight);
+    context.drawImage(photo, photoLeft, photoTop, photoWidth, photoHeight);
     context.restore();
   } finally {
     photo.close();
@@ -150,12 +156,12 @@ export async function createCardPng(card: MedicineCard) {
   let y = fieldsTop;
   for (const { label, lines, isChip } of fields) {
     context.fillStyle = MUTED_COLOR;
-    context.font = `bold 23px ${FONT_FAMILY}`;
+    context.font = LABEL_FONT;
     context.fillText(label, PADDING, y);
     y += LABEL_HEIGHT;
     context.font = FIELD_FONT;
     if (isChip) {
-      const chipWidth = context.measureText(lines[0]).width + 32;
+      const chipWidth = Math.ceil(context.measureText(lines[0]).width) + 32;
       fillRoundRect(context, PADDING, y, chipWidth, FIELD_LINE_HEIGHT, FIELD_LINE_HEIGHT / 2, CHIP_COLOR);
       context.fillStyle = MUTED_COLOR;
       context.fillText(lines[0], PADDING + 16, y);

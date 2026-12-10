@@ -1,17 +1,11 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { CardDetails } from "@/app/cards/[id]/card-details";
+import { CabinetBackLink } from "@/app/cards/cabinet-back-link";
 
 export default function CardPage({ params }: PageProps<"/cards/[id]">) {
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
-      <Link
-        href="/"
-        prefetch={false}
-        className="inline-flex min-h-11 items-center rounded-sm font-medium text-brand underline"
-      >
-        내 약장으로
-      </Link>
+      <CabinetBackLink />
       <h1 className="mb-6 mt-1 text-2xl font-bold">카드 상세</h1>
       <Suspense fallback={<p role="status">카드를 불러오는 중이에요.</p>}>
         {params.then(({ id }) => <CardDetails key={id} id={id} />)}
