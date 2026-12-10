@@ -15,6 +15,10 @@ export default function Home() {
         </Link>
       </header>
       <CardList />
+      <p className="mt-6 text-muted">
+        카드는 이 브라우저에만 저장돼요. 다른 브라우저나 기기에서는 보이지 않아요.
+        선물할 카드는 PNG로 내려받아 두세요.
+      </p>
     </main>
   );
 }

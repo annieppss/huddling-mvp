@@ -11,7 +11,7 @@ import type { MedicineCard } from "@/app/cards/card.store";
 
 const BLOCKED_MESSAGES = {
   처방약: "처방약 카드는 PNG로 내려받을 수 없어요.",
-  모름: "분류가 모름인 카드는 PNG로 내려받을 수 없어요.",
+  모름: "분류가 모름인 카드는 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
 };
 
 function downloadPng(png: Blob) {
