@@ -110,3 +110,10 @@ body {
     animation: none;
   }
 }
+
+@media (prefers-reduced-transparency: reduce) {
+  .sheet {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
