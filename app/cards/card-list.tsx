@@ -61,7 +61,7 @@ export function CardList() {
     return (
       <div className="rounded-xl bg-tint p-6 text-center">
         <p className="font-semibold">저장한 뭐약기록이 없어요.</p>
-        <p className="mt-1 text-muted">약 사진 한 장으로 첫 뭐약기록을 만들어 보세요.</p>
+        <p className="mt-1 text-muted">해외 선물로 받은 약 사진 한 장으로 첫 뭐약기록을 만들어 보세요. 국내 제품도 괜찮아요.</p>
       </div>
     );
   }
