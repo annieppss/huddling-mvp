@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createCardPng } from "@/app/cards/card-png";
 import {
   CLASSIFICATION_EVIDENCE_OPTIONS,
@@ -25,6 +25,17 @@ function downloadPng(png: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+function subscribeToNothing() {
+  return () => {};
+}
+
+// Phones and tablets can hand a file to the share sheet ("Save Image", gallery, Photos).
+function canShareImageFile(): boolean {
+  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
+  if (!window.matchMedia("(pointer: coarse)").matches) return false;
+  return navigator.canShare({ files: [new File([""], "뭐약기록.png", { type: "image/png" })] });
+}
+
 export function CardExport({
   card,
   onCardChange,
@@ -34,12 +45,49 @@ export function CardExport({
 }) {
   const [pending, setPending] = useState<"evidence" | "png" | null>(null);
   const [error, setError] = useState("");
+  const [prepared, setPrepared] = useState<{ key: string; png: Blob } | null>(null);
+  const canShare = useSyncExternalStore(subscribeToNothing, canShareImageFile, () => false);
   const allowedCategory = isExportableCategory(card.category);
   const evidence = getCardExportEvidence(card);
   const blockedMessage =
     card.category === "처방약" || card.category === "모름"
       ? BLOCKED_MESSAGES[card.category]
       : evidence ? "" : "분류 근거를 고르면 PNG로 내려받을 수 있어요.";
+
+  const exportKey = evidence
+    ? JSON.stringify([card.id, card.name, card.purpose, card.instructions, card.expiryDate, card.category, card.source, evidence])
+    : "";
+  const readyPng = prepared && prepared.key === exportKey ? prepared.png : null;
+
+  // The share sheet must open right after the tap, so the image is made ahead of time.
+  useEffect(() => {
+    if (!canShare || !exportKey) return;
+
+    let cancelled = false;
+    createCardPng(card)
+      .then((png) => {
+        if (!cancelled) setPrepared({ key: exportKey, png });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canShare, exportKey, card]);
+
+  async function saveToPhotos() {
+    if (!readyPng || pending) return;
+
+    setError("");
+    const file = new File([readyPng], "뭐약기록.png", { type: "image/png" });
+
+    try {
+      await navigator.share({ files: [file], title: "뭐약기록" });
+    } catch (shareError) {
+      if (shareError instanceof DOMException && shareError.name === "AbortError") return;
+      setError("사진으로 저장하지 못했어요. 파일로 내려받기를 눌러 주세요.");
+    }
+  }
 
   async function saveEvidence(value: string) {
     if (pending) return;
@@ -111,15 +159,38 @@ export function CardExport({
       )}
       {blockedMessage && <p id="card-export-status">{blockedMessage}</p>}
       {error && <p role="alert" className="font-medium text-danger">{error}</p>}
-      <button
-        type="button"
-        onClick={() => void exportCard()}
-        disabled={!evidence || pending !== null}
-        aria-describedby={blockedMessage ? "card-export-status" : undefined}
-        className="btn-primary w-full"
-      >
-        {pending === "png" ? "PNG 만드는 중…" : "PNG 내려받기"}
-      </button>
+      {canShare ? (
+        <>
+          <button
+            type="button"
+            onClick={() => void saveToPhotos()}
+            disabled={!readyPng || pending !== null}
+            aria-describedby={blockedMessage ? "card-export-status" : undefined}
+            className="btn-primary w-full"
+          >
+            {evidence && !readyPng ? "이미지 준비 중…" : "사진으로 저장"}
+          </button>
+          <p className="text-muted">공유 창에서 이미지 저장이나 갤러리·사진 앱을 고르면 사진첩에 남아요.</p>
+          <button
+            type="button"
+            onClick={() => void exportCard()}
+            disabled={!evidence || pending !== null}
+            className="btn-secondary w-full"
+          >
+            {pending === "png" ? "PNG 만드는 중…" : "파일로 내려받기"}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void exportCard()}
+          disabled={!evidence || pending !== null}
+          aria-describedby={blockedMessage ? "card-export-status" : undefined}
+          className="btn-primary w-full"
+        >
+          {pending === "png" ? "PNG 만드는 중…" : "PNG 내려받기"}
+        </button>
+      )}
     </section>
   );
 }
