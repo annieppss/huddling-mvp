@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 316 180" width="316" height="180">
+  <defs>
+    <linearGradient id="tube" x2="0" y2="1">
+      <stop stop-color="#d9d8d5"/>
+      <stop offset="9%" stop-color="#f8f8f4"/>
+      <stop offset="27%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#f8f7f2"/>
+      <stop offset="88%" stop-color="#e4e3df"/>
+      <stop offset="100%" stop-color="#cccac7"/>
+    </linearGradient>
+    <linearGradient id="lid" x2="0" y2="1">
+      <stop stop-color="#d95707"/>
+      <stop offset="13%" stop-color="#ff8d3a"/>
+      <stop offset="28%" stop-color="#ffad66"/>
+      <stop offset="56%" stop-color="#ff7919"/>
+      <stop offset="88%" stop-color="#ef5d00"/>
+      <stop offset="100%" stop-color="#ba4207"/>
+    </linearGradient>
+    <linearGradient id="seam">
+      <stop stop-color="#deddda"/>
+      <stop offset="19%" stop-color="#fff"/>
+      <stop offset="83%" stop-color="#f8f8f5"/>
+      <stop offset="100%" stop-color="#cdcac4"/>
+    </linearGradient>
+    <pattern id="ridges" width="7" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 1h7" stroke="#c3c2bd" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-40%" y="-60%" width="180%" height="240%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <g transform="rotate(-19 158 90)">
+    <path d="M52 86h45l173 5v54L93 128H52Z" fill="#272422" opacity="16%" filter="url(#shadow)"/>
+    <rect x="54" y="69" width="42" height="46" rx="7" fill="#d1cfcb"/>
+    <path d="M86 61q0-5 10-5l165-10v88L96 124q-10 0-10-5Z" fill="url(#tube)" stroke="#deddd9"/>
+    <path d="M86 62q0-6 9-6v68q-9 0-9-6Z" fill="url(#seam)"/>
+    <path d="M51 65h34v50H51q-5 0-5-5V70q0-5 5-5Z" fill="url(#lid)"/>
+    <path d="M53 66v48m29-49v50" stroke="#9f3b00" opacity="35%"/>
+    <path d="M56 68h23" stroke="#fff" opacity="40%"/>
+    <rect x="260" y="45" width="10" height="90" rx="1" fill="url(#seam)"/>
+    <rect x="262" y="46" width="7" height="88" fill="url(#ridges)" opacity="56%"/>
+    <g fill="#ff7419" transform="translate(213 89)">
+      <ellipse cy="-12" rx="7" ry="13"/>
+      <ellipse cy="12" rx="7" ry="13"/>
+      <ellipse cy="-12" rx="7" ry="13" transform="rotate(60)"/>
+      <ellipse cy="12" rx="7" ry="13" transform="rotate(60)"/>
+      <ellipse cy="-12" rx="7" ry="13" transform="rotate(120)"/>
+      <ellipse cy="12" rx="7" ry="13" transform="rotate(120)"/>
+      <circle r="5" fill="#fff8ee"/>
+    </g>
+    <g font-family="Arial, sans-serif" fill="#36332f">
+      <text x="114" y="87" font-size="11" font-weight="700">Moisture</text>
+      <text x="114" y="99" font-size="11" font-weight="700">Cream</text>
+      <path d="M114 105h16" stroke="#ff7419" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

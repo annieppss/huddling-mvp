@@ -24,6 +24,9 @@
 .DS_Store
 *.pem
 
+# Personal front/back photos for the local design preview
+/.lab-photos/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Dev-only photos must not be included in the server deployment traces.
+  outputFileTracingExcludes: {
+    "/*": ["./.lab-photos/**/*"],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

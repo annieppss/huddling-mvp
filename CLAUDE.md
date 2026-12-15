@@ -29,6 +29,7 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 - docs/04_prd.md PRD
 - docs/decisions.md 구현 전 결정사항
 - docs/slices.md 버티컬 슬라이스 목록과 진행 상태
+- [docs/design.md](docs/design.md) 3주차 A 트랙에서 확정한 9가지 디자인 기준과 `/drafts/lab` 미리보기. 새 시안에서 기존 문서와 겹치는 항목은 이 기준을 먼저 적용해요.
 - DESIGN.md 화면과 PNG의 디자인 기준 (화면을 만들거나 고치기 전에 먼저 읽어요)
 
 ## 내 서비스
