@@ -66,7 +66,10 @@ export function CardDetails({ id }: { id: string }) {
     setDetail((current) => {
       if (current.status !== "ready") return current;
 
-      return card ? { ...current, card } : { status: "missing" };
+      if (!card) return { status: "missing" };
+      // Editing text/evidence never replaces the photo. IndexedDB returns a new
+      // Blob on each read, so retain the already decoded photo for this card.
+      return { status: "ready", card: { ...card, photo: current.card.photo } };
     });
   }
 
@@ -104,8 +107,8 @@ export function CardDetails({ id }: { id: string }) {
   const displayFields = getCardDisplayFields(card);
 
   return (
-    <div className="space-y-5">
-      <div className="relative h-64 overflow-hidden rounded-xl border border-line-subtle bg-tint/40">
+    <div className="space-y-4">
+      <div className="relative h-64 overflow-hidden rounded-2xl border border-line-subtle bg-surface">
         <CardPhoto photo={photo} />
       </div>
 
@@ -115,34 +118,34 @@ export function CardDetails({ id }: { id: string }) {
             <legend className="mb-4 text-xl font-bold">뭐약기록 수정</legend>
             <CardFields card={card} />
             {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
-            <div className="flex flex-wrap gap-3">
-              <button type="submit" className="btn-primary">
-                {isSaving ? "저장 중…" : "변경 저장"}
-              </button>
+            <div className="grid grid-cols-2 gap-4">
               <button type="button" onClick={() => setEditing(false)} className="btn-secondary">
                 취소
+              </button>
+              <button type="submit" className="btn-primary">
+                {isSaving ? "저장 중…" : "변경 저장"}
               </button>
             </div>
           </fieldset>
         </form>
       ) : (
         <>
-          <h2 className="break-words text-xl font-bold">
+          <h2 className="[overflow-wrap:anywhere] text-xl font-bold">
             <FieldValue value={displayFields[0].value} />
           </h2>
           <dl className="space-y-4">
             {displayFields.slice(1, 3).map(({ label, value }) => (
               <div key={label}>
                 <dt className="text-sm font-medium text-muted">{label}</dt>
-                <dd className="whitespace-pre-wrap break-words text-lg">
+                <dd className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base">
                   <FieldValue value={value} />
                 </dd>
               </div>
             ))}
           </dl>
-          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-line-subtle bg-surface p-3">
+          <dl className="panel space-y-3">
             {displayFields.slice(3).map(({ label, value }) => (
-              <div key={label} className="min-w-0">
+              <div key={label} className="flex min-w-0 items-center justify-between gap-4">
                 <dt className="text-sm font-medium text-muted">{label}</dt>
                 <dd className="break-words">
                   <FieldValue value={value} />
@@ -150,7 +153,7 @@ export function CardDetails({ id }: { id: string }) {
               </div>
             ))}
           </dl>
-          <div className="space-y-6">
+          <div className="space-y-4">
             <button
               type="button"
               onClick={() => {
@@ -163,7 +166,7 @@ export function CardDetails({ id }: { id: string }) {
             </button>
             <CardDelete id={card.id} />
           </div>
-          <p className="rounded-xl border border-brand/30 bg-tint p-4 font-medium">
+          <p className="rounded-2xl border border-line-subtle bg-tint p-4 break-keep font-medium">
             {getCardNotice(card.category)}
           </p>
           {photo.blob ? (

@@ -43,14 +43,14 @@ export function CardDelete({ id }: { id: string }) {
         onCancel={(event) => {
           if (isDeleting) event.preventDefault();
         }}
-        className="m-auto w-md max-w-[calc(100%-32px)] rounded-xl border border-line-subtle bg-surface p-5 text-foreground backdrop:bg-black/50"
+        className="m-auto w-md max-w-[calc(100%-40px)] rounded-2xl border border-line-subtle bg-surface p-5 text-foreground backdrop:bg-black/50"
       >
         <h2 id="card-delete-title" className="text-xl font-bold">이 뭐약기록을 삭제할까요?</h2>
-        <p id="card-delete-description" className="mt-2">
+        <p id="card-delete-description" className="mt-2 break-keep">
           저장된 사진과 설명이 함께 지워져요. 삭제한 뭐약기록은 되돌릴 수 없어요.
         </p>
         {error && <p role="alert" className="mt-3 font-medium text-danger">{error}</p>}
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
+        <div className="mt-4 grid grid-cols-2 gap-4">
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
@@ -63,7 +63,7 @@ export function CardDelete({ id }: { id: string }) {
             type="button"
             onClick={() => void confirmDelete()}
             disabled={isDeleting}
-            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-danger px-5 font-semibold text-on-danger disabled:opacity-40"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-danger px-3 font-semibold text-on-danger disabled:opacity-40"
           >
             {isDeleting ? "삭제 중…" : "삭제 확인"}
           </button>

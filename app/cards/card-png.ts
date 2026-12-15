@@ -13,15 +13,13 @@ const FIELD_LINE_HEIGHT = Math.round((FIELD_FONT_SIZE * 130) / 100);
 const NOTICE_LINE_HEIGHT = Math.round((NOTICE_FONT_SIZE * 140) / 100);
 const LABEL_HEIGHT = Math.round((LABEL_FONT_SIZE * 140) / 100);
 const FIELD_GAP = 22;
-const FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", system-ui, sans-serif';
+const FONT_FAMILY = '"SUIT Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", system-ui, sans-serif';
 const FIELD_FONT = `${FIELD_FONT_SIZE}px ${FONT_FAMILY}`;
 const LABEL_FONT = `bold ${LABEL_FONT_SIZE}px ${FONT_FAMILY}`;
 const NOTICE_FONT = `600 ${NOTICE_FONT_SIZE}px ${FONT_FAMILY}`;
 const BACKGROUND_COLOR = "#ffffff";
 const TEXT_COLOR = "#212124";
 const MUTED_COLOR = "#646a73";
-const BRAND_COLOR = "#ff6f0f";
-const BRAND_INK_COLOR = "#c24400";
 const TINT_COLOR = "#fff5f0";
 const LINE_COLOR = "#eaebee";
 const CHIP_COLOR = "#eaebee";
@@ -131,10 +129,10 @@ export async function createCardPng(card: MedicineCard) {
   context.fillStyle = BACKGROUND_COLOR;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.textBaseline = "top";
-  context.fillStyle = BRAND_INK_COLOR;
+  context.fillStyle = TEXT_COLOR;
   context.font = `bold 40px ${FONT_FAMILY}`;
   context.fillText("뭐약기록", PADDING, 30);
-  context.fillStyle = BRAND_COLOR;
+  context.fillStyle = LINE_COLOR;
   context.fillRect(PADDING, 84, CONTENT_WIDTH, 3);
 
   const photo = await createImageBitmap(card.photo);
@@ -164,7 +162,7 @@ export async function createCardPng(card: MedicineCard) {
     context.font = FIELD_FONT;
     if (isChip) {
       const chipWidth = Math.ceil(context.measureText(lines[0]).width) + 32;
-      fillRoundRect(context, PADDING, y, chipWidth, FIELD_LINE_HEIGHT, FIELD_LINE_HEIGHT / 2, CHIP_COLOR);
+      fillRoundRect(context, PADDING, y, chipWidth, FIELD_LINE_HEIGHT, Math.round(FIELD_LINE_HEIGHT / 2), CHIP_COLOR);
       context.fillStyle = MUTED_COLOR;
       context.fillText(lines[0], PADDING + 16, y);
       y += FIELD_LINE_HEIGHT;
@@ -178,7 +176,7 @@ export async function createCardPng(card: MedicineCard) {
     y += FIELD_GAP;
   }
 
-  fillRoundRect(context, PADDING, noticeTop, CONTENT_WIDTH, noticeHeight, 16, TINT_COLOR, BRAND_COLOR);
+  fillRoundRect(context, PADDING, noticeTop, CONTENT_WIDTH, noticeHeight, 16, TINT_COLOR, LINE_COLOR);
   context.fillStyle = TEXT_COLOR;
   context.font = NOTICE_FONT;
   notices.forEach((line, index) => {

@@ -141,7 +141,7 @@ export function CardExport({
   }
 
   return (
-    <section aria-labelledby="card-export-heading" className="space-y-3 rounded-xl bg-tint p-4">
+    <section aria-labelledby="card-export-heading" className="panel space-y-4 break-keep">
       <h2 id="card-export-heading" className="text-xl font-bold">뭐약기록 이미지</h2>
       {allowedCategory && (
         <label className="block font-medium">
@@ -150,7 +150,7 @@ export function CardExport({
             value={evidence ?? ""}
             onChange={(event) => void saveEvidence(event.currentTarget.value)}
             disabled={pending !== null}
-            className="field"
+            className="field font-medium"
           >
             <option value="">선택해 주세요</option>
             {CLASSIFICATION_EVIDENCE_OPTIONS.map((option) => (
