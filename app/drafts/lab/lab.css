@@ -51,9 +51,7 @@
 }
 .mw-lab .text-brand-ink { color: var(--foreground); }
 .mw-lab dialog button { font-size: 16px; line-height: 150%; }
-.mw-lab dialog button[aria-label="적용"] { display: none; }
 .mw-lab dialog { background: var(--background); max-width: 390px; }
-.mw-lab dialog [data-date] { max-width: 100%; }
 .mw-lab dialog button[aria-pressed="true"] { font-weight: 700; }
 .mw-lab dialog svg { stroke-width: 2; }
 .mw-primary, .mw-secondary {

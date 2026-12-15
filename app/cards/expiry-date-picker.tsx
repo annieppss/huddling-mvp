@@ -46,7 +46,7 @@ function ChevronIcon({ direction, small = false }: { direction: "left" | "right"
       className={small ? "size-5" : "size-6"}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.5"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       style={{ transform: `rotate(${rotation}deg)` }}
@@ -99,6 +99,7 @@ export function ExpiryDatePicker({
     setViewYear(start.year);
     setViewMonth(start.month);
     setView("days");
+    pendingFocus.current = true;
     sheetRef.current?.showModal();
   }
 
@@ -158,10 +159,10 @@ export function ExpiryDatePicker({
         disabled={disabled}
         aria-labelledby={labelId}
         aria-haspopup="dialog"
-        className="field mt-1 flex items-center justify-between gap-3 text-left disabled:cursor-not-allowed disabled:opacity-40"
+        className="field flex items-center justify-between gap-3 text-left"
       >
         <span className={value ? "" : "text-muted"}>{value || "날짜를 골라 주세요"}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 shrink-0 text-brand-ink" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 shrink-0 text-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
@@ -173,61 +174,48 @@ export function ExpiryDatePicker({
         onClick={(event) => {
           if (event.target === event.currentTarget) closeSheet();
         }}
-        className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-surface/80 p-0 text-foreground backdrop-blur-xl backdrop-saturate-150 backdrop:bg-black/40"
+        className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-black/40"
       >
-        <div className="px-4 pb-6 pt-2">
-          <div className="flex items-center justify-between">
+        <div className="px-[6px] pb-6 pt-2 sm:px-5">
+          <div className="flex items-center justify-between px-3">
             <button
               type="button"
               onClick={closeSheet}
               aria-label="닫기"
               className="flex size-12 items-center justify-center rounded-full bg-foreground/10 text-foreground transition-colors hover:bg-foreground/20"
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
             </button>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={applyDraft}
-                disabled={!draft}
-                className="inline-flex min-h-11 items-center rounded-full bg-brand px-6 font-semibold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                적용
-              </button>
-              <button
-                type="button"
-                onClick={applyDraft}
-                disabled={!draft}
-                aria-label="적용"
-                className="flex size-12 items-center justify-center rounded-full bg-brand text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12.5l4.5 4.5L19 7" />
-                </svg>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={applyDraft}
+              disabled={!draft}
+              className="btn-primary"
+            >
+              적용
+            </button>
           </div>
 
           {view === "days" ? (
             <div className="mt-2">
-              <div className="flex h-11 items-center justify-between">
+              <div className="flex h-11 items-center justify-between px-2">
                 <button
                   type="button"
                   onClick={() => setView("months")}
                   aria-label="연도와 월 고르기"
-                  className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-lg font-bold"
+                  className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-base font-bold"
                 >
                   <span id={titleId}>{viewYear}년 {viewMonth + 1}월</span>
-                  <span className="text-brand-ink"><ChevronIcon direction="right" small /></span>
+                  <span className="text-foreground"><ChevronIcon direction="right" small /></span>
                 </button>
                 <div className="flex">
                   <button
                     type="button"
                     onClick={() => moveMonth(-1)}
                     aria-label="이전 달"
-                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -235,20 +223,20 @@ export function ExpiryDatePicker({
                     type="button"
                     onClick={() => moveMonth(1)}
                     aria-label="다음 달"
-                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="right" />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 py-1.5 text-center text-sm font-medium text-foreground/70" aria-hidden="true">
+              <div className="grid grid-cols-7 py-[6px] text-center text-sm font-medium text-foreground/70" aria-hidden="true">
                 {WEEKDAYS.map((weekday) => (
                   <span key={weekday}>{weekday}</span>
                 ))}
               </div>
 
-              <div ref={gridRef} role="group" aria-labelledby={titleId} onKeyDown={moveFocus} className="grid grid-cols-7 gap-y-0.5">
+              <div ref={gridRef} role="group" aria-labelledby={titleId} onKeyDown={moveFocus} className="grid grid-cols-7 gap-y-[2px]">
                 {Array.from({ length: firstWeekday }, (_, index) => (
                   <span key={`blank-${index}`} aria-hidden="true" />
                 ))}
@@ -269,11 +257,11 @@ export function ExpiryDatePicker({
                         setDraft({ year: viewYear, month: viewMonth, day });
                         setFocusDate({ year: viewYear, month: viewMonth, day });
                       }}
-                      className={`mx-auto flex size-11 items-center justify-center rounded-full text-lg transition-colors ${
+                      className={`mx-auto flex h-11 w-full min-w-0 max-w-11 items-center justify-center rounded-full text-base transition-colors ${
                         isSelected
                           ? "bg-brand font-bold text-on-brand"
                           : isToday
-                            ? "font-semibold text-brand-ink hover:bg-foreground/10"
+                            ? "font-semibold underline underline-offset-4 hover:bg-foreground/10"
                             : "hover:bg-foreground/10"
                       }`}
                     >
@@ -285,22 +273,22 @@ export function ExpiryDatePicker({
             </div>
           ) : (
             <div className="mt-2">
-              <div className="flex h-11 items-center justify-between">
+              <div className="flex h-11 items-center justify-between px-2">
                 <button
                   type="button"
                   onClick={() => setView("days")}
                   aria-label="날짜 고르기"
-                  className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-lg font-bold"
+                  className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-base font-bold"
                 >
                   <span id={titleId}>{viewYear}년</span>
-                  <span className="text-brand-ink"><ChevronIcon direction="down" small /></span>
+                  <span className="text-foreground"><ChevronIcon direction="down" small /></span>
                 </button>
                 <div className="flex">
                   <button
                     type="button"
                     onClick={() => setViewYear((year) => clampYear(year - 1))}
                     aria-label="이전 해"
-                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -308,7 +296,7 @@ export function ExpiryDatePicker({
                     type="button"
                     onClick={() => setViewYear((year) => clampYear(year + 1))}
                     aria-label="다음 해"
-                    className="flex size-11 items-center justify-center rounded-full text-brand-ink transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
                   >
                     <ChevronIcon direction="right" />
                   </button>
@@ -321,7 +309,7 @@ export function ExpiryDatePicker({
                     type="button"
                     onClick={() => chooseMonth(month)}
                     aria-pressed={month === viewMonth}
-                    className={`min-h-12 rounded-full text-lg transition-colors ${
+                    className={`min-h-12 rounded-full text-base transition-colors ${
                       month === viewMonth ? "bg-brand font-bold text-on-brand" : "hover:bg-foreground/10"
                     }`}
                   >
