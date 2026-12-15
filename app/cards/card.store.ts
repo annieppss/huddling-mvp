@@ -14,7 +14,7 @@ export {
   getCardExportEvidence,
   isExportableCategory,
 } from "@/app/cards/card.types";
-export type { MedicineCard, MedicineCardFields } from "@/app/cards/card.types";
+export type { MedicineCard, MedicineCardFields, SavedCard } from "@/app/cards/card.types";
 
 // Supabase when its environment variables are set, otherwise browser-only storage.
 const store = isSupabaseConfigured ? remoteStore : localStore;
@@ -45,4 +45,8 @@ export function setCardClassificationEvidence(
   evidence: ClassificationEvidence | undefined,
 ) {
   return store.setCardClassificationEvidence(id, expectedCategory, evidence);
+}
+
+export async function readCardPhoto(source: Blob | string, retry: boolean) {
+  return typeof source === "string" ? remoteStore.downloadPhoto(source, retry) : source;
 }

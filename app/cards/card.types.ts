@@ -33,6 +33,10 @@ export interface MedicineCard {
   classificationEvidence?: ClassificationEvidence;
 }
 
+// Reads return the local photo or the path in the user's private bucket.
+// Creation and PNG generation still require the actual image.
+export type SavedCard = Omit<MedicineCard, "photo"> & { photo: Blob | string };
+
 export type MedicineCardFields = Pick<
   MedicineCard,
   "name" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
@@ -42,7 +46,7 @@ export function isExportableCategory(category: MedicineCard["category"]) {
   return category === "일반의약품" || category === "의약품 아님";
 }
 
-export function getCardExportEvidence(card: MedicineCard) {
+export function getCardExportEvidence(card: SavedCard) {
   if (!isExportableCategory(card.category)) return;
 
   return CLASSIFICATION_EVIDENCE_OPTIONS.find((option) => option === card.classificationEvidence);

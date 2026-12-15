@@ -1,41 +1,27 @@
 "use client";
 
-import Image from "next/image";
+import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
+import type { SavedCard } from "@/app/cards/card.store";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listMedicineCards } from "@/app/cards/card.store";
 
-interface CardInList {
-  id: string;
-  name: string;
-  photoUrl: string;
-}
-
 type CardListState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; cards: CardInList[] };
+  | { status: "ready"; cards: SavedCard[] };
 
 export function CardList() {
   const [list, setList] = useState<CardListState>({ status: "loading" });
 
   useEffect(() => {
     let active = true;
-    const photoUrls: string[] = [];
 
     async function loadCards() {
       try {
         const cards = await listMedicineCards();
 
-        if (!active) return;
-
-        const previews = cards.map((card) => {
-          const photoUrl = URL.createObjectURL(card.photo);
-          photoUrls.push(photoUrl);
-          return { id: card.id, name: card.name || "미확인", photoUrl };
-        });
-
-        setList({ status: "ready", cards: previews });
+        if (active) setList({ status: "ready", cards });
       } catch {
         if (active) setList({ status: "error" });
       }
@@ -45,7 +31,6 @@ export function CardList() {
 
     return () => {
       active = false;
-      photoUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -69,28 +54,26 @@ export function CardList() {
   return (
     <ul aria-label="저장한 뭐약기록" className="grid grid-cols-2 gap-3">
       {list.cards.map((card) => (
-        <li key={card.id}>
-          <Link
-            href={`/cards/${encodeURIComponent(card.id)}`}
-            prefetch={false}
-            className="block overflow-hidden rounded-xl border border-line-subtle bg-surface transition-colors hover:border-brand-ink"
-          >
-            <div className="relative aspect-square w-full overflow-hidden bg-tint/40">
-              <Image
-                src={card.photoUrl}
-                alt="저장한 약 사진"
-                fill
-                sizes="(max-width: 576px) 50vw, 264px"
-                unoptimized
-                className="object-contain"
-              />
-            </div>
-            <p className="min-w-0 break-words p-3 text-lg font-semibold">
-              {card.name}
-            </p>
-          </Link>
-        </li>
+        <CardTile key={card.id} card={card} />
       ))}
     </ul>
+  );
+}
+
+function CardTile({ card }: { card: SavedCard }) {
+  const photo = useCardPhoto(card.photo);
+  return (
+    <li className="relative overflow-hidden rounded-xl border border-line-subtle bg-surface">
+      <div className="relative aspect-square w-full bg-tint/40">
+        <CardPhoto photo={photo} />
+      </div>
+      <Link
+        href={`/cards/${encodeURIComponent(card.id)}`}
+        prefetch={false}
+        className="block break-words p-3 text-lg font-semibold after:absolute after:inset-0"
+      >
+        {card.name || "미확인"}
+      </Link>
+    </li>
   );
 }

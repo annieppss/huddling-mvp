@@ -4,6 +4,7 @@ import type {
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
+  SavedCard,
 } from "@/app/cards/card.types";
 import { getAuthenticatedClient } from "@/app/cards/supabase.client";
 
@@ -42,21 +43,22 @@ function toFieldColumns(fields: MedicineCardFields) {
   };
 }
 
-async function downloadPhoto(client: SupabaseClient, row: CardRow) {
-  const cached = photoCache.get(row.id);
+export async function downloadPhoto(path: string, retry: boolean) {
+  const { client } = await getAuthenticatedClient();
+  const cached = !retry && photoCache.get(path);
   if (cached) return cached;
 
-  const { data, error } = await client.storage.from(BUCKET).download(row.photo_path);
+  const { data, error } = await client.storage.from(BUCKET).download(path);
   if (error || !data) throw error ?? new Error("Photo download failed");
 
-  photoCache.set(row.id, data);
+  photoCache.set(path, data);
   return data;
 }
 
-async function toCard(client: SupabaseClient, row: CardRow): Promise<MedicineCard> {
+function toCard(row: CardRow): SavedCard {
   return {
     id: row.id,
-    photo: await downloadPhoto(client, row),
+    photo: row.photo_path,
     name: row.name,
     purpose: row.purpose,
     instructions: row.instructions,
@@ -101,10 +103,10 @@ export async function addMedicineCard(card: MedicineCard) {
     throw error;
   }
 
-  photoCache.set(card.id, card.photo);
+  photoCache.set(photoPath, card.photo);
 }
 
-export async function listMedicineCards(): Promise<MedicineCard[]> {
+export async function listMedicineCards(): Promise<SavedCard[]> {
   const { client } = await getAuthenticatedClient();
 
   const { data, error } = await client
@@ -113,20 +115,20 @@ export async function listMedicineCards(): Promise<MedicineCard[]> {
     .order("created_at", { ascending: false });
   if (error) throw error;
 
-  return Promise.all((data as CardRow[]).map((row) => toCard(client, row)));
+  return (data as CardRow[]).map(toCard);
 }
 
-export async function getMedicineCard(id: string): Promise<MedicineCard | undefined> {
+export async function getMedicineCard(id: string): Promise<SavedCard | undefined> {
   const { client } = await getAuthenticatedClient();
   const row = await fetchRow(client, id);
 
-  return row ? toCard(client, row) : undefined;
+  return row ? toCard(row) : undefined;
 }
 
 export async function updateMedicineCard(
   id: string,
   fields: MedicineCardFields,
-): Promise<MedicineCard | undefined> {
+): Promise<SavedCard | undefined> {
   const { client } = await getAuthenticatedClient();
   const existing = await fetchRow(client, id);
   if (!existing) return undefined;
@@ -144,20 +146,20 @@ export async function updateMedicineCard(
     .maybeSingle();
   if (error) throw error;
 
-  return data ? toCard(client, data as CardRow) : undefined;
+  return data ? toCard(data as CardRow) : undefined;
 }
 
 export async function setCardClassificationEvidence(
   id: string,
   expectedCategory: MedicineCard["category"],
   evidence: ClassificationEvidence | undefined,
-): Promise<MedicineCard | undefined> {
+): Promise<SavedCard | undefined> {
   const { client } = await getAuthenticatedClient();
   const existing = await fetchRow(client, id);
   if (!existing) return undefined;
 
   if (existing.category !== expectedCategory || !isExportableCategory(existing.category)) {
-    return toCard(client, existing);
+    return toCard(existing);
   }
 
   // The category filter keeps a stale selection from overwriting a category that
@@ -171,10 +173,10 @@ export async function setCardClassificationEvidence(
     .maybeSingle();
   if (error) throw error;
 
-  if (data) return toCard(client, data as CardRow);
+  if (data) return toCard(data as CardRow);
 
   const latest = await fetchRow(client, id);
-  return latest ? toCard(client, latest) : undefined;
+  return latest ? toCard(latest) : undefined;
 }
 
 export async function deleteMedicineCard(id: string) {
@@ -185,7 +187,7 @@ export async function deleteMedicineCard(id: string) {
   const { error } = await client.from(TABLE).delete().eq("id", id);
   if (error) throw error;
 
-  photoCache.delete(id);
+  photoCache.delete(existing.photo_path);
   // The row is already gone, so a failed photo cleanup must not fail the delete.
   await client.storage.from(BUCKET).remove([existing.photo_path]);
 }

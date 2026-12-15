@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { CardDelete } from "@/app/cards/[id]/card-delete";
@@ -8,11 +8,11 @@ import { CardExport } from "@/app/cards/[id]/card-export";
 import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { getMedicineCard, updateMedicineCard } from "@/app/cards/card.store";
-import type { MedicineCard } from "@/app/cards/card.store";
+import type { SavedCard } from "@/app/cards/card.store";
 
 type CardDetailState =
   | { status: "loading" | "missing" | "error" }
-  | { status: "ready"; card: MedicineCard; photoUrl: string };
+  | { status: "ready"; card: SavedCard };
 
 const DETAIL_MESSAGES = {
   loading: "뭐약기록을 불러오는 중이에요.",
@@ -36,7 +36,7 @@ export function CardDetails({ id }: { id: string }) {
 
   useEffect(() => {
     let active = true;
-    let photoUrl: string | undefined;
+
 
     async function loadCard() {
       try {
@@ -48,8 +48,7 @@ export function CardDetails({ id }: { id: string }) {
           return;
         }
 
-        photoUrl = URL.createObjectURL(card.photo);
-        setDetail({ status: "ready", card, photoUrl });
+        setDetail({ status: "ready", card });
       } catch {
         if (active) setDetail({ status: "error" });
       }
@@ -58,11 +57,10 @@ export function CardDetails({ id }: { id: string }) {
     void loadCard();
     return () => {
       active = false;
-      if (photoUrl) URL.revokeObjectURL(photoUrl);
     };
   }, [id]);
 
-  function showUpdatedCard(card: MedicineCard | undefined) {
+  function showUpdatedCard(card: SavedCard | undefined) {
     setDetail((current) => {
       if (current.status !== "ready") return current;
 
@@ -88,6 +86,8 @@ export function CardDetails({ id }: { id: string }) {
     }
   }
 
+  const photo = useCardPhoto(detail.status === "ready" ? detail.card.photo : null);
+
   if (detail.status !== "ready") {
     return (
       <p role={detail.status === "error" ? "alert" : "status"} className={detail.status === "error" ? "font-medium text-danger" : "text-muted"}>
@@ -96,20 +96,13 @@ export function CardDetails({ id }: { id: string }) {
     );
   }
 
-  const { card, photoUrl } = detail;
+  const { card } = detail;
   const displayFields = getCardDisplayFields(card);
 
   return (
     <div className="space-y-5">
       <div className="relative h-64 overflow-hidden rounded-xl border border-line-subtle bg-tint/40">
-        <Image
-          src={photoUrl}
-          alt="저장한 약 사진"
-          fill
-          sizes="(max-width: 576px) 100vw, 528px"
-          unoptimized
-          className="object-contain"
-        />
+        <CardPhoto photo={photo} />
       </div>
 
       {editing ? (
@@ -169,7 +162,11 @@ export function CardDetails({ id }: { id: string }) {
           <p className="rounded-xl border border-brand/30 bg-tint p-4 font-medium">
             {getCardNotice(card.category)}
           </p>
-          <CardExport card={card} onCardChange={showUpdatedCard} />
+          {photo.blob ? (
+            <CardExport card={card} photo={photo.blob} onCardChange={showUpdatedCard} />
+          ) : (
+            <p className="text-muted">사진을 불러온 뒤에 이미지를 만들 수 있어요.</p>
+          )}
         </>
       )}
     </div>

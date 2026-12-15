@@ -7,7 +7,7 @@ import {
   isExportableCategory,
   setCardClassificationEvidence,
 } from "@/app/cards/card.store";
-import type { MedicineCard } from "@/app/cards/card.store";
+import type { SavedCard } from "@/app/cards/card.store";
 
 const BLOCKED_MESSAGES = {
   처방약: "처방약 뭐약기록은 PNG로 내려받을 수 없어요.",
@@ -38,10 +38,12 @@ function canShareImageFile(): boolean {
 
 export function CardExport({
   card,
+  photo,
   onCardChange,
 }: {
-  card: MedicineCard;
-  onCardChange: (card: MedicineCard | undefined) => void;
+  card: SavedCard;
+  photo: Blob;
+  onCardChange: (card: SavedCard | undefined) => void;
 }) {
   const [pending, setPending] = useState<"evidence" | "png" | null>(null);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export function CardExport({
     if (!canShare || !exportKey) return;
 
     let cancelled = false;
-    createCardPng(card)
+    createCardPng({ ...card, photo })
       .then((png) => {
         if (!cancelled) setPrepared({ key: exportKey, png });
       })
@@ -73,7 +75,7 @@ export function CardExport({
     return () => {
       cancelled = true;
     };
-  }, [canShare, exportKey, card]);
+  }, [canShare, exportKey, card, photo]);
 
   async function saveToPhotos() {
     if (!readyPng || pending) return;
@@ -122,7 +124,7 @@ export function CardExport({
         return;
       }
 
-      const png = await createCardPng(latest);
+      const png = await createCardPng({ ...latest, photo });
       const current = await getMedicineCard(latest.id);
       if (!current || current.category !== latest.category || getCardExportEvidence(current) !== savedEvidence) {
         onCardChange(current);
