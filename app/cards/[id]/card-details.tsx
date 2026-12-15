@@ -3,6 +3,7 @@
 import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useSaveNotice } from "@/app/cards/save-notice";
 import { CardDelete } from "@/app/cards/[id]/card-delete";
 import { CardExport } from "@/app/cards/[id]/card-export";
 import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
@@ -30,6 +31,7 @@ function FieldValue({ value }: { value: string }) {
 
 export function CardDetails({ id }: { id: string }) {
   const [detail, setDetail] = useState<CardDetailState>({ status: "loading" });
+  const notify = useSaveNotice();
   const [editing, setEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -77,7 +79,9 @@ export function CardDetails({ id }: { id: string }) {
     setSaveError("");
 
     try {
-      showUpdatedCard(await updateMedicineCard(id, fields));
+      const updated = await updateMedicineCard(id, fields);
+      showUpdatedCard(updated);
+      if (updated) notify({ text: "기록을 수정했어요." });
       setEditing(false);
     } catch {
       setSaveError("변경 내용을 저장하지 못했어요. 다시 눌러 주세요.");

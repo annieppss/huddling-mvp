@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SaveNoticeProvider } from "@/app/cards/save-notice";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <SaveNoticeProvider>{children}</SaveNoticeProvider>
+      </body>
     </html>
   );
 }

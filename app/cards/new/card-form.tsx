@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
+import { useSaveNotice } from "@/app/cards/save-notice";
 import { addMedicineCard } from "@/app/cards/card.store";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -17,6 +18,7 @@ type PhotoSelection =
 
 export function CardForm() {
   const router = useRouter();
+  const notify = useSaveNotice();
   const [photo, setPhoto] = useState<PhotoSelection>({ status: "empty" });
   const [saveError, setSaveError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -119,13 +121,16 @@ export function CardForm() {
         createdAt: Date.now(),
       });
     } catch {
-      setSaveError("이 브라우저에 뭐약기록을 저장하지 못했어요. 다시 눌러 주세요.");
+      setSaveError("저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.");
       saving.current = false;
       setIsSaving(false);
       return;
     }
 
-    router.replace("/");
+    startTransition(() => {
+      router.replace("/");
+      notify({ text: "내 약장에 저장했어요." });
+    });
   }
 
   return (
