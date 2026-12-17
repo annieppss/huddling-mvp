@@ -49,6 +49,16 @@ body:has(.feedback-invite) .save-notice { bottom: calc(92px + env(safe-area-inse
   gap: 7px;
 }
 
+.feedback-options[data-question="guide"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.feedback-options[data-question="name"] {
+  grid-template-columns: 6fr 5fr 7fr;
+}
+
+.feedback-options[data-question="name"] label { font-size: 13px; }
+
 .feedback-options label {
   position: relative;
   display: flex;
@@ -89,8 +99,16 @@ body:has(.feedback-invite) .save-notice { bottom: calc(92px + env(safe-area-inse
   .feedback-options label { font-size: 13px; }
 }
 
-@media (max-height: 600px) {
-  .feedback-popover { padding-block: 14px; }
-  .feedback-popover fieldset { margin-top: 12px; }
+@media (max-height: 650px) {
+  .feedback-popover,
+  .record-fab ~ .feedback-popover {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 28px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
+    padding-block: 12px;
+  }
+  .record-fab:has(~ .feedback-popover[open]) { visibility: hidden; }
+  .feedback-popover fieldset { margin-top: 10px; }
+  .feedback-popover legend { font-size: 14px; }
+  .feedback-popover .feedback-actions { margin-top: 12px; }
   .feedback-close { top: 5px; }
 }

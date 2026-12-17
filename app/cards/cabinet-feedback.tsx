@@ -5,13 +5,35 @@ import type { FormEvent } from "react";
 import { feedbackKey, rememberFeedback, submitFeedback, type FeedbackView } from "@/app/cards/feedback.store";
 import "./cabinet-feedback.css";
 
-const questions = [
-  { key: "first", label: "어떤 앱인지 언제 알았나요?", options: ["첫 화면에서", "써 본 뒤", "아직 몰라요"] },
-  { key: "issues", label: "어디서 헷갈렸나요?", options: ["기록 버튼", "사진 등록", "내용 입력", "분류 선택", "기타", "없었어요"] },
-  { key: "again", label: "앞으로도 이 앱을 쓸 것 같나요?", options: ["네", "글쎄요", "아니요"] },
+const steps = [
+  {
+    title: "첫인상",
+    questions: [
+      { key: "first", label: "어떤 앱인지 언제 알았나요?", options: ["첫 화면에서", "써 본 뒤", "아직 몰라요"] },
+      { key: "guide", label: "처음 나오는 사용법 안내가 도움이 됐나요?", options: ["네", "보통이에요", "아니요", "건너뛰었어요"] },
+    ],
+  },
+  {
+    title: "사용 경험",
+    questions: [
+      { key: "issues", label: "기록하면서 어디서 헷갈렸나요?", options: ["기록 버튼", "사진 등록", "내용 입력", "분류 선택", "기타", "없었어요"] },
+      { key: "name", label: "‘모약기록’이라는 이름이 자연스러운가요?", options: ["자연스러워요", "어색해요", "뜻을 모르겠어요"] },
+      { key: "design", label: "화면에서 불편했던 부분이 있나요?", options: ["글자 크기", "버튼 위치", "사진 크기", "색상", "기타", "없었어요"] },
+    ],
+  },
+  {
+    title: "마지막 의견",
+    questions: [
+      { key: "again", label: "앞으로도 이 앱을 사용할 것 같나요?", options: ["네", "글쎄요", "아니요"] },
+    ],
+  },
 ] as const;
-type Question = typeof questions[number]["key"];
+type Question = typeof steps[number]["questions"][number]["key"];
 type SubmitState = "ready" | "sending" | "failed" | "saved" | "duplicate";
+
+function isMultiple(key: Question) {
+  return key === "issues" || key === "design";
+}
 
 function toggleIssue(previous: string[], option: string) {
   if (previous.includes(option)) return previous.filter((value) => value !== option);
@@ -23,11 +45,18 @@ export function CabinetFeedback({ view, setView }: {
   view: FeedbackView;
   setView: (next: FeedbackView) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<Question, string[]>>({ first: [], issues: [], again: [] });
+  const [answers, setAnswers] = useState<Record<Question, string[]>>({
+    first: [], guide: [], issues: [], name: [], design: [], again: [],
+  });
+  const [improvement, setImprovement] = useState("");
+  const [step, setStep] = useState(0);
   const [status, setStatus] = useState<SubmitState>("ready");
   const dialog = useRef<HTMLDialogElement>(null);
+  const stepTitle = useRef<HTMLSpanElement>(null);
   const sending = useRef(false);
-  const count = questions.filter((question) => answers[question.key].length > 0).length;
+  const current = steps[step];
+  const last = step === steps.length - 1;
+  const canContinue = current.questions.every(({ key }) => answers[key].length > 0);
   const complete = status === "saved" || status === "duplicate";
 
   useEffect(() => {
@@ -55,22 +84,40 @@ export function CabinetFeedback({ view, setView }: {
     return () => panel.close();
   }, [view, setView]);
 
+  useEffect(() => {
+    if (view !== "open" || complete) return;
+    dialog.current?.scrollTo(0, 0);
+    stepTitle.current?.focus({ preventScroll: true });
+  }, [step, view, complete]);
+
   function choose(key: Question, option: string) {
     if (sending.current) return;
     setStatus("ready");
     setAnswers((previous) => ({
       ...previous,
-      [key]: key === "issues" ? toggleIssue(previous.issues, option) : [option],
+      [key]: isMultiple(key) ? toggleIssue(previous[key], option) : [option],
     }));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (count !== questions.length || sending.current) return;
+    if (!canContinue || sending.current) return;
+    if (!last) {
+      setStep(step + 1);
+      return;
+    }
     sending.current = true;
     setStatus("sending");
     try {
-      setStatus(await submitFeedback(answers.first[0], answers.issues, answers.again[0]));
+      setStatus(await submitFeedback({
+        understood_at: answers.first[0],
+        guide_helpfulness: answers.guide[0],
+        difficulties: answers.issues,
+        name_feedback: answers.name[0],
+        design_issues: answers.design,
+        reuse_intent: answers.again[0],
+        improvement: improvement.trim() || null,
+      }));
     } catch {
       setStatus("failed");
     } finally {
@@ -129,21 +176,24 @@ export function CabinetFeedback({ view, setView }: {
             </svg>
             <h2 id="feedback-title" className="text-[19px] leading-[140%] font-extrabold tracking-[-1px]">처음 써 보니 어땠어요?</h2>
           </div>
-          <div className="mt-[10px] flex items-center gap-3 text-[13px] leading-[140%] font-semibold text-muted tabular-nums" aria-live="polite">
+          <div className="mt-[10px] flex items-center gap-3 text-[13px] leading-[140%] font-semibold text-muted tabular-nums">
+            <span ref={stepTitle} tabIndex={-1} className="outline-none">
+              {current.title}<span className="sr-only">, 총 {steps.length}단계 중 {step + 1}단계</span>
+            </span>
             <div className="h-[5px] flex-1 overflow-hidden rounded-full bg-chip" aria-hidden="true">
-              <div className="h-full rounded-full bg-brand motion-safe:transition-[width]" style={{ width: Math.round(count * 100 / questions.length) + "%" }} />
+              <div className="h-full rounded-full bg-brand motion-safe:transition-[width]" style={{ width: Math.round((step + 1) * 100 / steps.length) + "%" }} />
             </div>
-            <span><span className="sr-only">응답한 문항 </span>{count} / {questions.length}</span>
+            <span aria-hidden="true">{step + 1} / {steps.length}</span>
           </div>
-          {questions.map(({ key, label, options }) => (
+          {current.questions.map(({ key, label, options }) => (
             <fieldset key={key} className="mt-[17px] min-w-0" disabled={status === "sending"}>
               <legend className="mb-2 text-[15px] leading-[140%] font-bold">
-                {label}{key === "issues" && <span className="ml-2 text-xs font-medium text-muted">여러 개 선택</span>}
+                {label}{isMultiple(key) && <span className="ml-2 inline-block text-xs font-medium text-muted">여러 개 선택</span>}
               </legend>
-              <div className="feedback-options">
+              <div className="feedback-options" data-question={key}>
                 {options.map((option) => (
                   <label key={option}>
-                    <input type={key === "issues" ? "checkbox" : "radio"} name={key} value={option}
+                    <input type={isMultiple(key) ? "checkbox" : "radio"} name={key} value={option}
                       checked={answers[key].includes(option)} onChange={() => choose(key, option)} />
                     {option}
                   </label>
@@ -151,10 +201,31 @@ export function CabinetFeedback({ view, setView }: {
               </div>
             </fieldset>
           ))}
+          {last && (
+            <div className="mt-[17px]">
+              <label htmlFor="feedback-improvement" className="block text-[15px] leading-[140%] font-bold">
+                딱 한 가지만 바꿀 수 있다면 무엇인가요? <span className="inline-block text-xs font-medium text-muted">선택</span>
+              </label>
+              <textarea id="feedback-improvement" rows={3} maxLength={300} className="field resize-y"
+                placeholder="바라는 점을 자유롭게 적어 주세요." aria-describedby="feedback-note"
+                disabled={status === "sending"} value={improvement}
+                onChange={(event) => { setImprovement(event.target.value); setStatus("ready"); }} />
+              <div id="feedback-note" className="mt-2 flex justify-between gap-2 text-xs text-muted">
+                <span>개인정보와 건강 정보는 적지 마세요.</span>
+                <span className="shrink-0 tabular-nums">{improvement.length} / 300</span>
+              </div>
+            </div>
+          )}
           {status === "failed" && <p role="alert" className="mt-3 text-sm text-danger">응답을 보내지 못했어요. 선택한 답은 그대로예요. 다시 시도해 주세요.</p>}
-          <button type="submit" className="btn-primary mt-5 w-full font-bold" disabled={count !== questions.length || status === "sending"}>
-            {status === "sending" ? "보내는 중…" : status === "failed" ? "다시 보내기" : "응답 완료"}
-          </button>
+          <div className="feedback-actions mt-5 flex gap-2">
+            {step > 0 && (
+              <button type="button" className="btn-secondary w-1/3" disabled={status === "sending"}
+                onClick={() => { setStatus("ready"); setStep(step - 1); }}>이전</button>
+            )}
+            <button type="submit" className="btn-primary flex-1 font-bold" disabled={!canContinue || status === "sending"}>
+              {!last ? "다음" : status === "sending" ? "보내는 중…" : status === "failed" ? "다시 보내기" : "응답 완료"}
+            </button>
+          </div>
         </form>
       )}
     </dialog>

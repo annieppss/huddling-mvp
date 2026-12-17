@@ -37,16 +37,22 @@ export function feedbackOnArrival(cardCount: number): FeedbackView {
   return "idle";
 }
 
-export async function submitFeedback(understoodAt: string, difficulties: string[], reuseIntent: string) {
+type FeedbackSubmission = {
+  understood_at: string;
+  guide_helpfulness: string;
+  difficulties: string[];
+  name_feedback: string;
+  design_issues: string[];
+  reuse_intent: string;
+  improvement: string | null;
+};
+
+export async function submitFeedback(answers: FeedbackSubmission) {
   const { client } = await getAuthenticatedClient();
   // An INSERT has no readback. The database assigns the timestamp and deduplication key.
   const { error } = await client
     .from("app_feedback")
-    .insert({
-      understood_at: understoodAt,
-      difficulties,
-      reuse_intent: reuseIntent,
-    })
+    .insert(answers)
     .abortSignal(AbortSignal.timeout(15000));
   // A retry after a lost response or another tab's submission cannot insert twice.
   if (error && error.code !== "23505") throw error;

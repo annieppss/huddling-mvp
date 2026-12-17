@@ -37,6 +37,32 @@ begin
     raise exception 'Duplicate response accepted';
   exception when unique_violation then null;
   end;
+
+  -- Do not let an old form become a second submission via the new one.
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent, guide_helpfulness, name_feedback, design_issues)
+    values ('써 본 뒤', array['없었어요'], '네', '네', '어색해요', array['글자 크기']);
+    raise exception 'Second version accepted';
+  exception when unique_violation then null;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent, guide_helpfulness)
+    values ('써 본 뒤', array['없었어요'], '네', '네');
+    raise exception 'Partial submission accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent, guide_helpfulness, name_feedback, design_issues)
+    values ('써 본 뒤', array['없었어요'], '네', '네', '어색해요', array['글자 크기','없었어요']);
+    raise exception 'Conflicting design options accepted';
+  exception when check_violation then null;
+  end;
+  insert into public.app_feedback (understood_at, difficulties, reuse_intent, guide_helpfulness, name_feedback, design_issues, improvement)
+  values ('첫 화면에서', array['사진 등록'], '네', '건너뛰었어요', '자연스러워요', array['글자 크기','색상'], 'Test');
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
+  insert into public.app_feedback (understood_at, difficulties, reuse_intent, guide_helpfulness, name_feedback, design_issues)
+  values ('써 본 뒤', array['없었어요'], '네', '네', '뜻을 모르겠어요', array['없었어요']);
   begin
     perform 1 from public.app_feedback;
     raise exception 'Author can query';
