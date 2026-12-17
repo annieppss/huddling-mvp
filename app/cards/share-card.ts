@@ -1,5 +1,19 @@
 export const FRAMES = { plain: "심플", album: "사진 배경", strip: "네컷", foil: "컬렉션" };
-export const STICKERS = { none: "없음", rami: "람이와 병아리", heart: "하트", star: "별" };
+export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께" };
+// The picker and PNG use the same 96px crop window on the original artwork.
+export const STICKER_CROPS = {
+  rami: { x: -8, y: -2, size: 160 },
+  chick: { x: -172, y: -138, size: 299 },
+  together: { x: 0, y: 0, size: 96 },
+};
+
+export const EFFECTS = { blur: "블러", dim: "딤", both: "둘 다" };
+export type BackgroundSettings = {
+  position: 0 | 50 | 100;
+  zoom: number;
+  effect: keyof typeof EFFECTS;
+};
+export const DEFAULT_BACKGROUND: BackgroundSettings = { position: 50, zoom: 100, effect: "both" };
 
 export type CardStyle = {
   frame: keyof typeof FRAMES;
@@ -7,17 +21,20 @@ export type CardStyle = {
   large: boolean;
   dark: boolean;
   message: string;
-  album: HTMLImageElement[];
-  strip: HTMLImageElement[];
+  photo?: HTMLImageElement;
+  background: BackgroundSettings;
 };
 
 export const DEFAULT_STYLE: CardStyle = {
-  frame: "plain", sticker: "none", large: false, dark: false, message: "", album: [], strip: [],
+  frame: "plain", sticker: "none", large: false, dark: false, message: "", background: DEFAULT_BACKGROUND,
 };
 
+export function usesBackground(frame: CardStyle["frame"]) {
+  return frame === "album" || frame === "strip";
+}
+
 export function needsPhoto(style: CardStyle) {
-  const { frame } = style;
-  return (frame === "album" || frame === "strip") && !style[frame].length;
+  return usesBackground(style.frame) && !style.photo;
 }
 
 export async function loadImage(src: string) {

@@ -1,4 +1,4 @@
-import { loadImage } from "@/app/cards/share-card";
+import { loadImage, STICKER_CROPS, usesBackground } from "@/app/cards/share-card";
 import type { CardStyle } from "@/app/cards/share-card";
 
 type Context = CanvasRenderingContext2D;
@@ -18,7 +18,7 @@ const dark = {
 };
 
 export function palette(style: CardStyle) {
-  if (style.frame === "album") {
+  if (usesBackground(style.frame)) {
     return style.dark
       ? { ...dark, muted: "#f1f1f4", line: "#ffffff45", surface: "#14141ace", tint: "#412d24ed" }
       : { ...light, muted: "#313640", line: "#20232c38", surface: "#ffffffc9", tint: "#fff5f0ed" };
@@ -33,9 +33,9 @@ export function box(ctx: Context, x: number, y: number, w: number, h: number, ra
   ctx.fill();
 }
 
-// Only decorative photos use a center crop. The entire product label must remain visible.
-function photo(ctx: Context, image: Photo, x: number, y: number, w: number, h: number, radius: number, crop = false) {
-  const scale = (crop ? Math.max : Math.min)(w / image.width, h / image.height);
+// Product labels must always fit in full.
+function photo(ctx: Context, image: Photo, x: number, y: number, w: number, h: number, radius: number) {
+  const scale = Math.min(w / image.width, h / image.height);
   const width = Math.max(1, Math.round(image.width * scale));
   const height = Math.max(1, Math.round(image.height * scale));
   ctx.save();
@@ -69,20 +69,79 @@ function sparkle(ctx: Context, x: number, y: number, size: number, color: string
 
 async function drawSticker(ctx: Context, sticker: CardStyle["sticker"]) {
   if (sticker === "none") return;
+  const image = await loadImage("/rami-chick.png");
+  const { x, y, size } = STICKER_CROPS[sticker];
   ctx.save();
-  ctx.translate(WIDTH - PAD - 40, 68);
-  ctx.rotate(9 * Math.PI / 180);
-  if (sticker === "rami") {
-    const rami = await loadImage("/rami-chick.png");
-    box(ctx, -41, -41, 82, 82, 41, "#fff");
-    photo(ctx, rami, -38, -38, 76, 76, 38);
-  } else if (sticker === "heart") {
-    ctx.fillStyle = "#ff6758";
-    ctx.fill(new Path2D("M0 32 C-70 -14 -21 -50 0 -20 C21 -50 70 -14 0 32"));
+  ctx.translate(WIDTH - PAD - 41, 63);
+  box(ctx, -41, -41, 82, 82, 41, "#fff");
+  ctx.beginPath();
+  ctx.arc(0, 0, 38, 0, Math.PI * 2);
+  ctx.clip();
+  const ratio = image.naturalWidth / size;
+  ctx.drawImage(image, -x * ratio, -y * ratio, 96 * ratio, 96 * ratio, -38, -38, 76, 76);
+  ctx.restore();
+}
+
+function drawBackground(ctx: Context, image: HTMLImageElement, style: CardStyle, top: number, bottom: number) {
+  const { position, zoom, effect } = style.background;
+  const height = ctx.canvas.height;
+  // Overscan keeps transparent blur edges outside the card.
+  const bleed = 24;
+  const w = WIDTH + bleed * 2;
+  const h = height + bleed * 2;
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * zoom / 100;
+  const sw = w / scale;
+  const sh = h / scale;
+  const left = (image.naturalWidth - sw) / 2;
+  const y = (image.naturalHeight - sh) * position / 100;
+  ctx.save();
+  if (effect !== "dim" && typeof ctx.filter !== "string") {
+    // Older mobile canvases can soften the scenery by downsampling first.
+    const small = document.createElement("canvas");
+    small.width = Math.ceil(w / 16);
+    small.height = Math.ceil(h / 16);
+    const buffer = small.getContext("2d");
+    if (!buffer) throw new Error("Canvas is unavailable");
+    buffer.imageSmoothingQuality = "high";
+    buffer.drawImage(image, left, y, sw, sh, 0, 0, small.width, small.height);
+    ctx.drawImage(small, -bleed, -bleed, w, h);
   } else {
-    sparkle(ctx, -6, 2, 36, "#ffad19");
-    sparkle(ctx, 24, -24, 14, "#ff6f0f");
+    if (effect !== "dim") ctx.filter = "blur(6px)";
+    ctx.drawImage(image, left, y, sw, sh, -bleed, -bleed, w, h);
   }
+  ctx.restore();
+
+  // Keep a minimum backing under text even in blur-only mode.
+  const tone = style.dark ? "#10131b" : "#ffffff";
+  const shade = effect !== "blur";
+  const veil = ctx.createLinearGradient(0, 0, 0, height);
+  veil.addColorStop(0, tone + (shade ? "e6" : "bc"));
+  veil.addColorStop((top - 40) / height, tone + (shade ? "d4" : "b0"));
+  veil.addColorStop((top + 52) / height, tone + (shade ? "59" : "14"));
+  veil.addColorStop((bottom - 84) / height, tone + (shade ? "47" : "08"));
+  veil.addColorStop(bottom / height, tone + (shade ? "e0" : "ae"));
+  veil.addColorStop(1, tone + (shade ? "ed" : "bf"));
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, WIDTH, height);
+}
+
+function drawFilm(ctx: Context, style: CardStyle) {
+  const { paper, ink } = palette(style);
+  const height = ctx.canvas.height;
+  ctx.save();
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = paper;
+  ctx.strokeRect(8, 8, WIDTH - 16, height - 16);
+  const mid = height - 52;
+  for (let i = 0; i < 9; i++) {
+    const offset = PAD + i * 29;
+    box(ctx, offset, mid - 8, 16, 16, 3, ink);
+    box(ctx, WIDTH - offset - 16, mid - 8, 16, 16, 3, ink);
+  }
+  ctx.font = "800 28px " + FONT;
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.fillText("이게모약?", WIDTH / 2, mid);
   ctx.restore();
 }
 
@@ -91,19 +150,9 @@ export async function drawPaper(ctx: Context, style: CardStyle, photoTop: number
   const height = ctx.canvas.height;
   ctx.fillStyle = colors.paper;
   ctx.fillRect(0, 0, WIDTH, height);
-  if (style.frame === "album") {
-    photo(ctx, style.album[0], 0, 0, WIDTH, height, 0, true);
-    // Keep the scenery clear around the product and soften it under the text.
-    const end = photoTop + photoHeight + 24;
-    const veil = ctx.createLinearGradient(0, 0, 0, end);
-    const tone = style.dark ? "#10121a" : "#ffffff";
-    veil.addColorStop(0, tone + "df");
-    veil.addColorStop((photoTop - 36) / end, tone + "ac");
-    veil.addColorStop((photoTop + 52) / end, tone + "12");
-    veil.addColorStop((photoTop + photoHeight - 84) / end, tone + "08");
-    veil.addColorStop(1, tone + "b5");
-    ctx.fillStyle = veil;
-    ctx.fillRect(0, 0, WIDTH, height);
+  if (usesBackground(style.frame) && style.photo) {
+    drawBackground(ctx, style.photo, style, photoTop, photoTop + photoHeight);
+    if (style.frame === "strip") drawFilm(ctx, style);
   } else if (style.frame === "foil") {
     ctx.fillStyle = foil(ctx, WIDTH, height);
     ctx.fillRect(0, 0, WIDTH, height);
@@ -130,28 +179,6 @@ export async function drawPaper(ctx: Context, style: CardStyle, photoTop: number
   }
 }
 
-// Four numbered exposures, with the original product in its own unfiltered panel.
-export const STRIP_WIDTH = 252;
-export const STRIP_HEIGHT = 812;
-export function drawStrip(ctx: Context, photos: Photo[], y: number) {
-  ctx.save();
-  ctx.translate(PAD, y);
-  box(ctx, 0, 0, STRIP_WIDTH, STRIP_HEIGHT, 4, "#0b0b0c");
-  for (let i = 0; i < 4; i++) {
-    const top = 16 + i * 189;
-    photo(ctx, photos[i % photos.length], 14, top, 224, 178, 0, true);
-    box(ctx, 14, top + 148, 38, 30, 0, "#0b0b0c");
-    ctx.font = "bold 19px monospace";
-    ctx.fillStyle = "#fff";
-    ctx.fillText("0" + (i + 1), 20, top + 164);
-  }
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "800 26px " + FONT;
-  ctx.fillText("이게모약?", 16, STRIP_HEIGHT - 26);
-  for (let i = 0; i < 4; i++) box(ctx, 174 + i * 17, STRIP_HEIGHT - 31, 10, 11, 2, "#ededec");
-  ctx.restore();
-}
-
 export function drawProduct(ctx: Context, image: Photo, style: CardStyle, x: number, y: number, width: number, height: number) {
   const colors = palette(style);
   if (style.frame === "foil") {
@@ -163,6 +190,22 @@ export function drawProduct(ctx: Context, image: Photo, style: CardStyle, x: num
     sparkle(ctx, width - 46, height - 122, 12, "#fff");
     ctx.restore();
     photo(ctx, image, x + 16, y + 16, width - 32, height - 32, 14);
+  } else if (style.frame === "strip") {
+    // Keep the four registration marks clear of the actual product.
+    photo(ctx, image, x + 12, y + 12, width - 24, height - 24, 0);
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = colors.line;
+    ctx.strokeRect(x, y, width, height);
+    for (const dx of [0, width - 46]) {
+      for (const dy of [0, height - 46]) {
+        const left = x + dx;
+        const top = y + dy;
+        box(ctx, left, top + (dy ? 41 : 0), 46, 5, 0, colors.ink);
+        box(ctx, left + (dx ? 41 : 0), top, 5, 46, 0, colors.ink);
+      }
+    }
+    ctx.restore();
   } else {
     if (style.frame !== "album") box(ctx, x, y, width, height, 18, colors.surface);
     photo(ctx, image, x, y, width, height, 18);

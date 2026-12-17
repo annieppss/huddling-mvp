@@ -1,8 +1,10 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { FRAMES, needsPhoto, prepareAlbumPhoto, STICKERS } from "@/app/cards/share-card";
-import type { CardStyle } from "@/app/cards/share-card";
+import {
+  DEFAULT_BACKGROUND, EFFECTS, FRAMES, needsPhoto, prepareAlbumPhoto, STICKERS, STICKER_CROPS, usesBackground,
+} from "@/app/cards/share-card";
+import type { BackgroundSettings, CardStyle } from "@/app/cards/share-card";
 import "./card-designer.css";
 
 const tools = ["프레임", "글자 크기", "스티커", "전할 말"];
@@ -44,13 +46,74 @@ function CardPreview({ png, expanded, toggle }: {
 }
 
 function Sticker({ name }: { name: keyof typeof STICKERS }) {
-  if (name === "rami") return <Image src="/rami-chick.png" width={34} height={34} className="rounded-full" alt="" />;
-  return (
-    <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      {name === "none" && <g stroke="currentColor" strokeWidth="2"><circle cx="20" cy="20" r="14" /><path d="M10 30 30 10" /></g>}
-      {name === "heart" && <path d="M20 35C-12 14 10-2 20 10 30-2 52 14 20 35" fill="#ff6758" />}
-      {name === "star" && <><path d="M17 3Q17 21 35 21Q17 21 17 39Q17 21 0 21Q17 21 17 3" fill="#ffad19"/><path d="M32 0Q32 8 40 8Q32 8 32 16Q32 8 24 8Q32 8 32 0" fill="#ff6f0f"/></>}
+  if (name === "none") return (
+    <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true" stroke="currentColor" strokeWidth="2">
+      <circle cx="20" cy="20" r="14" /><path d="M10 30 30 10" />
     </svg>
+  );
+  const { x, y, size } = STICKER_CROPS[name];
+  return (
+    <svg width="34" height="34" viewBox="0 0 96 96" className="overflow-hidden rounded-full" aria-hidden="true">
+      <image href="/rami-chick.png" x={x} y={y} width={size} height={size} />
+    </svg>
+  );
+}
+
+function focusHeading(node: HTMLHeadingElement | null) {
+  node?.focus();
+}
+
+function BackgroundControls({ settings, onChange, onDone }: {
+  settings: BackgroundSettings;
+  onChange: (next: BackgroundSettings) => void;
+  onDone: (apply: boolean) => void;
+}) {
+  // At exact cover most landscape photos have no vertical overflow to pan.
+  function setPosition(position: BackgroundSettings["position"]) {
+    const zoom = position !== 50 && settings.zoom === 100 ? 110 : settings.zoom;
+    onChange({ ...settings, position, zoom });
+  }
+
+  function setZoom(zoom: number) {
+    onChange({ ...settings, zoom, position: zoom === 100 ? 50 : settings.position });
+  }
+
+  return (
+    <section className="background-controls" aria-label="배경 조절">
+      <div className="flex items-center justify-between">
+        <h3 tabIndex={-1} ref={focusHeading} className="text-xl font-extrabold">배경 조절</h3>
+        <button type="button" className="text-sm font-semibold" onClick={() => onChange(DEFAULT_BACKGROUND)}>초기화</button>
+      </div>
+      <div>
+        <h4>사진 위치</h4>
+        <div className="background-segments" role="group" aria-label="사진 위치">
+          {([0, 50, 100] as const).map((position, index) => (
+            <button key={position} type="button" aria-pressed={position === settings.position}
+              onClick={() => setPosition(position)}>{["위", "가운데", "아래"][index]}</button>
+          ))}
+        </div>
+      </div>
+      <label>
+        <span className="flex justify-between">사진 확대 <span className="font-semibold">{settings.zoom}%</span></span>
+        <input type="range" min={100} max={250} step={5} value={settings.zoom}
+          aria-label="사진 확대" aria-valuetext={settings.zoom + "%"}
+          onChange={event => setZoom(event.currentTarget.valueAsNumber)} />
+      </label>
+      <div>
+        <h4>배경 효과</h4>
+        <div className="background-segments" role="group" aria-label="배경 효과">
+          {(Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]).map(effect => (
+            <button key={effect} type="button" aria-pressed={effect === settings.effect}
+              onClick={() => onChange({ ...settings, effect })}>{EFFECTS[effect]}</button>
+          ))}
+        </div>
+        <p>제품 사진과 글자는 그대로 두고 배경에만 적용해요.</p>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <button type="button" className="btn-secondary" onClick={() => onDone(false)}>취소</button>
+        <button type="button" className="btn-primary col-span-2" onClick={() => onDone(true)}>적용</button>
+      </div>
+    </section>
   );
 }
 
@@ -68,38 +131,31 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
   const [checking, setChecking] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const target = useRef<number>(-1);
-  const { frame, dark, large } = style;
-  const album = frame === "album" || frame === "strip" ? frame : null;
-  const limit = album === "strip" ? 4 : 1;
-  const photos = album ? style[album] : [];
+  const [previous, setPrevious] = useState<BackgroundSettings | null>(null);
+  const adjustButton = useRef<HTMLButtonElement>(null);
+  const { frame, dark, large, photo } = style;
   const missing = needsPhoto(style);
   const busy = checking || disabled;
 
-  function pick(index = -1) {
-    if (busy || !input.current) return;
-    target.current = index;
-    input.current.multiple = limit > 1 && index < 0;
-    input.current.click();
+  function finishAdjustment(apply: boolean) {
+    if (!apply && previous) onChange({ ...style, background: previous });
+    setPrevious(null);
+    requestAnimationFrame(() => adjustButton.current?.focus());
   }
 
-  async function attach(files: File[]) {
-    if (!album || !files.length) return;
+  function dismiss() {
+    if (expanded) setExpanded(false);
+    else if (previous) finishAdjustment(false);
+    else if (!busy) onClose();
+  }
+
+  async function attach(file?: File) {
+    if (!file || busy) return;
     setPhotoError("");
-    if (target.current < 0 && photos.length + files.length > limit) {
-      setPhotoError("사진을 " + (limit - photos.length) + "장까지 더 넣을 수 있어요.");
-      return;
-    }
     setChecking(true);
     try {
-      const next = [...photos];
-      // Decode one original at a time to keep memory bounded on phones.
-      for (const file of files) {
-        const photo = await prepareAlbumPhoto(file);
-        if (target.current < 0) next.push(photo);
-        else next[target.current] = photo;
-      }
-      onChange({ ...style, [album]: next });
+      const next = await prepareAlbumPhoto(file);
+      onChange({ ...style, photo: next, background: DEFAULT_BACKGROUND });
     } catch {
       setPhotoError("사진을 열 수 없어요. 10MB 이하의 JPEG, PNG, WebP 사진을 골라 주세요.");
     } finally {
@@ -114,11 +170,10 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
 
   return (
     <dialog ref={openDesigner} aria-labelledby="designer-title" data-dark={dark}
-      data-expanded={expanded} className="card-designer"
+      data-expanded={expanded} data-adjusting={!!previous} className="card-designer"
       onCancel={event => {
         event.preventDefault();
-        if (expanded) setExpanded(false);
-        else if (!busy) onClose();
+        dismiss();
       }}>
       <header>
         <h2 id="designer-title">{expanded ? "카드 미리보기" : "공유 카드 꾸미기"}</h2>
@@ -139,7 +194,7 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
           </div>
         )}
         <button type="button" className="designer-close" disabled={busy}
-          aria-label={expanded ? "꾸미기로 돌아가기" : "꾸미기 닫기"} onClick={() => expanded ? setExpanded(false) : onClose()}>
+          aria-label={expanded || previous ? "꾸미기로 돌아가기" : "꾸미기 닫기"} onClick={dismiss}>
           <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="m6 6 12 12M18 6 6 18" />
           </svg>
@@ -148,16 +203,20 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
       <div className="designer-body">
         <section className="print-stage" aria-label="카드 미리보기">
           {missing ? (
-            <button type="button" disabled={busy} onClick={() => pick()} className="photo-invite">
+            <button type="button" disabled={busy} onClick={() => input.current?.click()} className="photo-invite">
               <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="5" y="9" width="31" height="29" rx="5"/><path d="m5 31 11-11 8 8 4-4 8 8"/><circle cx="34" cy="11" r="9" fill="var(--paper)"/><path d="M30 11h8m-4-4v8"/>
               </svg>
-              {checking ? "사진을 준비하고 있어요" : album === "album" ? "내 사진 불러오기" : "사진첩에서 고르기"}
+              {checking ? "사진을 준비하고 있어요" : "내 사진 불러오기"}
             </button>
           ) : failed ? <p role="alert">미리보기를 만들지 못했어요.</p>
             : <CardPreview png={png} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
         </section>
-        {!expanded && <div className="designer-options">
+        {!expanded && previous && (
+          <BackgroundControls settings={style.background} onChange={background => onChange({ ...style, background })}
+            onDone={finishAdjustment} />
+        )}
+        {!expanded && !previous && <div className="designer-options">
           <div className="designer-tools" role="group" aria-label="꾸미기 항목">
             {tools.map((label, index) =>
               <button type="button" key={label} aria-pressed={tool === index} onClick={() => setTool(index)}>{label}</button>
@@ -173,31 +232,29 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
                   </button>
                 ))}
               </div>
-              {album && <div className="designer-photos">
+              {usesBackground(frame) && <div className="designer-photos">
                 <input hidden ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-                  const selected = Array.from(event.currentTarget.files ?? []);
+                  const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = "";
-                  void attach(selected);
+                  void attach(file);
                 }} />
-                <div className="photo-slots" data-background={album === "album"}>
-                  {photos.map((photo, i) => (
-                    <div key={i}>
-                      <button type="button" aria-label={album === "strip" ? `${i+1}번째 사진 교체` : undefined} onClick={() => pick(i)}>
-                        <Image src={photo.src} width={56} height={56} unoptimized alt="" />
-                        {album === "album" && "배경 사진 바꾸기"}
-                      </button>
-                      <button type="button" aria-label={album === "strip" ? `${i+1}번째 사진 제거` : "배경 사진 제거"} className="remove-shot"
-                        onClick={() => {
-                          setPhotoError("");
-                          onChange({ ...style, [album]: photos.filter((_, index) => i !== index) });
-                        }}><span aria-hidden="true">×</span></button>
-                    </div>
-                  ))}
-                  {album === "strip" && photos.length < limit && <button type="button" onClick={() => pick()} className="add-shot">
-                    <span aria-hidden="true">＋</span>사진 추가
-                  </button>}
-                </div>
-                <p>{album === "strip" ? "최대 4장까지 골라요. 빈칸은 고른 사진을 순서대로 반복해요." : "사진 중앙을 기준으로 카드 배경을 가득 채워요."}</p>
+                {photo && (
+                  <div className="photo-slots">
+                    <button type="button" onClick={() => input.current?.click()}>
+                      <Image src={photo.src} width={56} height={56} unoptimized alt="" />
+                      배경 사진 바꾸기
+                    </button>
+                    <button ref={adjustButton} type="button" className="adjust-shot"
+                      onClick={() => setPrevious(style.background)}>배경 조절</button>
+                    <button type="button" aria-label="배경 사진 제거" className="remove-shot"
+                      onClick={() => {
+                        setPhotoError("");
+                        onChange({ ...style, photo: undefined, background: DEFAULT_BACKGROUND });
+                      }}><span aria-hidden="true">×</span></button>
+                  </div>
+                )}
+                <p>{photo ? "글자가 잘 보이도록 배경에만 효과를 적용했어요."
+                  : frame === "strip" ? "내 사진 한 장에 네컷 필름 테두리를 더해요." : "내 사진 한 장으로 카드 배경을 꾸며 보세요."}</p>
                 {photoError && <p role="alert" className="text-danger">{photoError}</p>}
               </div>}
             </div>
@@ -218,7 +275,7 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
                 {(Object.keys(STICKERS) as (keyof typeof STICKERS)[]).map(name => (
                   <button type="button" key={name} aria-pressed={style.sticker === name} aria-label={STICKERS[name]}
                     onClick={() => onChange({ ...style, sticker: name })}>
-                    <Sticker name={name} />{name === "rami" ? "람이" : STICKERS[name]}
+                    <Sticker name={name} />{STICKERS[name]}
                   </button>
                 ))}
               </div>
@@ -235,8 +292,8 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
           </fieldset>
         </div>}
       </div>
-      {!expanded && <footer>
-        <p>{album === "album" ? "배경 사진" : "추가 사진"}과 전할 말은 이 이미지에만 들어가요.</p>
+      {!expanded && !previous && <footer>
+        <p>배경 사진과 전할 말은 이 이미지에만 들어가요.</p>
         {actions(checking)}
       </footer>}
     </dialog>

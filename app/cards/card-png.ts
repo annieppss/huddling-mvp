@@ -2,7 +2,7 @@ import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { getCardExportEvidence } from "@/app/cards/card.types";
 import type { MedicineCard } from "@/app/cards/card.types";
 import {
-  box, drawPaper, drawProduct, drawStrip, palette, CONTENT, FONT, PAD, STRIP_HEIGHT, STRIP_WIDTH, WIDTH,
+  box, drawPaper, drawProduct, palette, CONTENT, FONT, PAD, WIDTH,
 } from "@/app/cards/paint-card-frame";
 import { DEFAULT_STYLE, needsPhoto } from "@/app/cards/share-card";
 import type { CardStyle } from "@/app/cards/share-card";
@@ -58,8 +58,8 @@ export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAU
 
   const colors = palette(style);
   const strip = style.frame === "strip";
-  const x = strip ? PAD + STRIP_WIDTH + 28 : PAD;
-  const width = WIDTH - PAD - x;
+  const x = PAD;
+  const width = CONTENT;
   const photoTop = 126;
   const [name, purpose, instructions, ...details] = getCardDisplayFields(card);
   const notice = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
@@ -106,9 +106,9 @@ export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAU
     content: value(field.value, width, large ? 48 : 36),
   }));
   const bodyHeight = title.height + rows.reduce((h, row) => h + 24 + row.label.height + row.content.height, 0);
-  const photoHeight = strip ? Math.max(290, STRIP_HEIGHT - bodyHeight - 24) : style.frame === "album" ? 350 : 290;
+  const photoHeight = strip ? 410 : style.frame === "album" ? 350 : 290;
   const bodyTop = photoTop + photoHeight + 24;
-  const bodyEnd = Math.max(bodyTop + bodyHeight, strip ? photoTop + STRIP_HEIGHT : 0);
+  const bodyEnd = bodyTop + bodyHeight;
   const message = style.message.trim() ? block(style.message.trim(), CONTENT - 96, large ? 44 : 34, 700, 150) : null;
   const messageTop = bodyEnd + 28;
   const detailsTop = messageTop + (message ? message.height + 64 : 0);
@@ -122,10 +122,9 @@ export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAU
   const warning = block(notice.join("\n"), CONTENT - 48, large ? 36 : 28, 600, 150);
 
   canvas.width = WIDTH;
-  canvas.height = warningTop + warning.height + 48 + PAD;
+  canvas.height = warningTop + warning.height + 48 + (strip ? 86 : PAD);
   ctx.textBaseline = "middle";
   await drawPaper(ctx, style, photoTop, photoHeight);
-  if (strip) drawStrip(ctx, style.strip, photoTop);
   const photo = await createImageBitmap(card.photo);
   try {
     drawProduct(ctx, photo, style, x, photoTop, width, photoHeight);
