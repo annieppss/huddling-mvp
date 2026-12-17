@@ -9,6 +9,9 @@ import { listMedicineCards } from "@/app/cards/card.store";
 import { CabinetGuide, isFirstCabinetVisit, useCabinetGuide } from "@/app/cards/cabinet-guide";
 import { ExampleButton, ExampleRecord } from "@/app/cards/example-record";
 import { CabinetProfile } from "@/app/cards/cabinet-profile";
+import { CabinetFeedback } from "@/app/cards/cabinet-feedback";
+import { feedbackOnArrival, type FeedbackView } from "@/app/cards/feedback.store";
+import { isSupabaseConfigured } from "@/app/cards/supabase.config";
 import { RecordIcon } from "@/app/cards/record-icon";
 import { STORAGE_NOTE } from "@/app/cards/storage-note";
 
@@ -48,6 +51,7 @@ export function CardList() {
   const [list, setList] = useState<CardListState>({ status: "loading" });
   const { active: guiding, setActive } = useCabinetGuide();
   const [example, setExample] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackView>("idle");
   const count = list.status === "ready" ? list.cards.length : 0;
   const direction = useCabinetScroll(count > 0);
 
@@ -60,6 +64,7 @@ export function CardList() {
 
         if (!active) return;
         if (isFirstCabinetVisit() && cards.length === 0) setActive(true);
+        setFeedback(feedbackOnArrival(cards.length));
         setList({ status: "ready", cards });
       } catch {
         if (active) setList({ status: "error" });
@@ -103,7 +108,12 @@ export function CardList() {
             )}
           </Link>
         </h1>
-        <CabinetProfile onReplay={() => setActive(true)} onExample={() => setExample(true)} />
+        <CabinetProfile
+          onReplay={() => setActive(true)}
+          onExample={() => setExample(true)}
+          onFeedback={isSupabaseConfigured && feedback !== "done" && list.status === "ready"
+            ? () => setFeedback("open") : undefined}
+        />
       </header>
       {list.status === "error" ? (
         <div className="space-y-4">
@@ -115,6 +125,9 @@ export function CardList() {
       )}
       {list.status === "ready" && !count && <ExampleButton onClick={() => setExample(true)} />}
       <p className="border-t border-line-subtle pt-4 text-sm break-keep text-muted">{STORAGE_NOTE}</p>
+      {isSupabaseConfigured && list.status === "ready" && (
+        <CabinetFeedback view={feedback} setView={setFeedback} />
+      )}
       {example ? (
         <ExampleRecord
           onBack={() => { setExample(false); setActive(false); }}

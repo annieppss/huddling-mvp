@@ -10,6 +10,7 @@ import type { MedicineCardFields } from "@/app/cards/card.types";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { addMedicineCard } from "@/app/cards/card.store";
+import { requestFeedback } from "@/app/cards/feedback.store";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_SIZE = 10_000_000;
@@ -134,6 +135,7 @@ export function CardForm() {
       return;
     }
 
+    requestFeedback("save");
     startTransition(() => {
       router.replace("/cards");
       notify({ text: "내 약장에 저장했어요." });
@@ -234,7 +236,7 @@ function PracticeForm({ onExit }: { onExit: () => void }) {
       </section>
       <CardFields />
       <button type="submit" className="btn-primary w-full">기록 미리보기</button>
-      {preview && <ExampleRecord trial={preview} onBack={() => setPreview(null)} />}
+      {preview && <ExampleRecord trial={preview} onBack={() => setPreview(null)} onStart={() => requestFeedback("practice")} />}
     </form>
   );
 }

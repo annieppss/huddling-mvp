@@ -23,9 +23,10 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export function CabinetProfile({ onReplay, onExample }: {
+export function CabinetProfile({ onReplay, onExample, onFeedback }: {
   onReplay: () => void;
   onExample: () => void;
+  onFeedback?: () => void;
 }) {
   const nickname = useSyncExternalStore(subscribe, readNickname, () => "");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -107,6 +108,7 @@ export function CabinetProfile({ onReplay, onExample }: {
           {[
             { label: "사용법 다시 보기", open: onReplay, path: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h0" },
             { label: "예시 모약기록 보기", open: onExample, path: "M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14" },
+            ...(onFeedback ? [{ label: "의견 보내기", open: onFeedback, path: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6" }] : []),
           ].map(({ label, open, path }) => (
             <button key={label} type="button" className="flex min-h-14 w-full items-center gap-3 font-semibold" aria-haspopup="dialog"
               onClick={() => { dialog.current?.close(); open(); }}>

@@ -1,0 +1,63 @@
+-- Run as postgres in Supabase SQL Editor. Fixtures roll back; no grants change.
+begin;
+do $$
+begin
+  if has_any_column_privilege('anon', 'public.app_feedback', 'INSERT, SELECT, UPDATE')
+     or has_table_privilege('anon', 'public.app_feedback', 'DELETE')
+     or has_any_column_privilege('authenticated', 'public.app_feedback', 'SELECT, UPDATE')
+     or has_table_privilege('authenticated', 'public.app_feedback', 'DELETE')
+     or has_column_privilege('authenticated', 'public.app_feedback', 'response_key', 'INSERT')
+     or has_column_privilege('authenticated', 'public.app_feedback', 'submitted_at', 'INSERT')
+  then raise exception 'Unexpected feedback privileges'; end if;
+end $$;
+
+set local role authenticated;
+do $$
+begin
+  if not row_security_active('public.app_feedback') then raise exception 'RLS inactive'; end if;
+  perform set_config('request.jwt.claims', '{}', true);
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent)
+    values ('써 본 뒤', array['없었어요'], '네');
+    raise exception 'Missing identity accepted';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent)
+    values ('써 본 뒤', array['없었어요','사진 등록'], '네');
+    raise exception 'Conflicting options accepted';
+  exception when check_violation then null;
+  end;
+  insert into public.app_feedback (understood_at, difficulties, reuse_intent)
+  values ('써 본 뒤', array['없었어요'], '네');
+  begin
+    insert into public.app_feedback (understood_at, difficulties, reuse_intent)
+    values ('써 본 뒤', array['내용 입력'], '네');
+    raise exception 'Duplicate response accepted';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform 1 from public.app_feedback;
+    raise exception 'Author can query';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
+  begin
+    perform 1 from public.app_feedback;
+    raise exception 'Other user can query';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.app_feedback set reuse_intent = '아니요' where false;
+    raise exception 'Other user can update';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.app_feedback where false;
+    raise exception 'Other user can delete';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+rollback;

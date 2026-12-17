@@ -1,0 +1,96 @@
+.feedback-popover,
+.feedback-invite {
+  position: fixed;
+  inset: auto max(16px, calc((100% - var(--container-xl)) / 2 + 16px)) calc(20px + env(safe-area-inset-bottom, 0px)) auto;
+  margin: 0;
+  background: var(--background);
+}
+
+.feedback-popover {
+  width: min(354px, 100% - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-line-subtle);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 8px 36px #22212821, 0 2px 6px #2221280a;
+  word-break: keep-all;
+}
+
+.feedback-popover::backdrop { background: transparent; }
+body:has(.feedback-popover[open]) { overflow: hidden; }
+.app-screen:has(.feedback-invite) { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.record-fab ~ .feedback-popover { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.record-fab ~ .feedback-invite { right: max(122px, calc((100% - var(--container-xl)) / 2 + 122px)); }
+body:has(.feedback-invite) .save-notice { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+
+.feedback-invite {
+  z-index: 10;
+  gap: 6px;
+  padding-inline: 15px;
+  border-radius: 24px;
+  border-color: #d9dce1;
+  box-shadow: 0 2px 10px #2121240a;
+  font-size: 14px;
+  line-height: 140%;
+}
+
+.feedback-close {
+  position: absolute;
+  right: 7px;
+  top: 9px;
+}
+
+.feedback-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.feedback-options label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid #d9dce1;
+  border-radius: var(--radius-xl);
+  font-size: 14px;
+  line-height: 140%;
+  font-weight: 500;
+  text-align: center;
+}
+
+.feedback-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.feedback-options label:has(:focus-visible) { outline: 2px solid var(--color-sky); outline-offset: 2px; }
+.feedback-options label:hover { background: var(--color-surface); }
+.feedback-options label:has(:checked) {
+  border-color: var(--color-brand);
+  background: var(--color-tint);
+  font-weight: 700;
+}
+
+@media (max-width: 365px) {
+  .feedback-popover { padding: 17px 12px; }
+  .feedback-close { top: 7px; right: 2px; }
+  .feedback-popover h2 { font-size: 17px; }
+  .feedback-options { gap: 5px; }
+  .feedback-options label { font-size: 13px; }
+}
+
+@media (max-height: 600px) {
+  .feedback-popover { padding-block: 14px; }
+  .feedback-popover fieldset { margin-top: 12px; }
+  .feedback-close { top: 5px; }
+}
