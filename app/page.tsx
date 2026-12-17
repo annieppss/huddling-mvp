@@ -99,7 +99,7 @@ export default function LandingPage() {
       {features.map(({ role, heading, lines, frames }, index) => (
         <section key={heading} id={index === 0 ? "how-to" : undefined} className="even:bg-surface">
           <div className="mx-auto grid max-w-[1000px] items-center gap-8 overflow-hidden px-5 pt-14 text-center md:grid-cols-2 md:gap-4 md:pt-16 md:text-left">
-            <div className="md:pb-16">
+            <div className={index % 2 === 1 ? "md:order-last md:pb-16" : "md:pb-16"}>
               <p className="text-sm font-semibold text-muted md:text-base">{role}</p>
               <h2 className="landing-heading mt-2 font-extrabold">{heading}</h2>
               <p className="mx-auto mt-4 text-pretty text-muted md:mx-0 lg:text-lg">
