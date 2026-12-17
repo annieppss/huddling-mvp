@@ -73,53 +73,75 @@ body:has(.card-designer[open]) { overflow: hidden; }
 .print-preview {
   position: absolute;
   inset: 0;
-  padding: 32px;
+  overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  container-type: size;
+  padding: 20px;
 }
-.print-preview img {
-  max-height: 100%;
-  max-width: 100%;
-  width: auto;
-  height: auto;
-  box-shadow: 0 2px 3px #0001, 0 14px 26px #0002;
+.print-card {
+  position: relative;
+  margin: auto;
+  flex: none;
+  width: clamp(min(100%, 260px), var(--fit), 100%);
 }
-.print-preview img:not([src]) { visibility: hidden; }
-.print-preview i, .print-preview span {
+.preview-image, .preview-image canvas { display: block; width: 100%; }
+.preview-image {
+  box-shadow: 0 2px 3px #0001, 0 12px 22px #0001;
+  user-select: none;
+}
+.card-designer[data-large="true"] .print-card,
+.card-designer[data-expanded="true"] .print-card { width: 100%; height: auto; }
+.preview-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  position: absolute;
-  border-radius: 999px;
   background: var(--paper);
-  box-shadow: 0 2px 8px #0002;
+  box-shadow: 0 1px 8px #0002;
+  border-radius: 50%;
 }
-.print-preview span { padding: 6px 14px; font-size: 14px; font-weight: 600; }
-.print-preview i { width: 40px; height: 40px; bottom: 16px; right: 16px; }
-.print-faces {
+.card-designer .sticker-drag {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  border-radius: 12px;
+}
+.sticker-drag:active { cursor: grabbing; outline: 2px dashed var(--color-sky); }
+.sticker-tools {
   display: flex;
   align-items: center;
-  padding: 4px;
-  position: absolute;
-  top: 14px;
-  background: var(--paper);
-  z-index: 1;
-  border-radius: 999px;
-  box-shadow: 0 1px 6px #0002;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--hint);
+  font-size: 13px;
+  word-break: keep-all;
 }
-.print-faces button { padding: 0 20px; border-radius: 999px; min-height: 40px; color: var(--hint); font-size: 15px; font-weight: 700; }
-.print-faces button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.card-designer[data-expanded="false"] .print-preview { top: 66px; padding: 12px 22px 22px; }
-.card-designer[data-large="true"][data-side="back"][data-expanded="false"] .print-preview {
-  display: block;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.sticker-tools button {
+  flex: none;
+  padding: 0 12px;
+  color: var(--ink);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--soft);
 }
-.card-designer[data-large="true"][data-side="back"][data-expanded="false"] .print-preview img {
-  width: 100%;
-  margin: auto;
-  max-height: none;
-}
+.sticker-tools button[aria-pressed="true"] { background: var(--pick); box-shadow: inset 0 0 0 1px var(--ink); }
 .designer-options { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px; }
 .designer-tools { display: none; }
 .designer-fields { min-width: 0; display: grid; gap: 20px; }
@@ -184,24 +206,24 @@ body:has(.card-designer[open]) { overflow: hidden; }
 }
 .sample-foil { background: linear-gradient(135deg,#ffa767,#fff4be,#ffbcaa,#b9baff,#99edef,#ffd992); }
 .sample-foil::before { background: radial-gradient(circle at 72% 26%,white 2px,transparent 3px),linear-gradient(135deg,#ffe0b0,#fce2ef,#d9e3ff); }
-.sample-polaroid {
-  background: white;
-  box-shadow: 0 1px 5px #13131440;
-  padding: 3px 3px 12px;
-  border-radius: 1px;
-  transform: rotate(-5deg);
-}
-.sample-polaroid::before {
+.sample-pouch {
   background:
-    radial-gradient(circle at 70% 27%, #fff5ce 3px, transparent 4px),
-    linear-gradient(145deg, transparent 50%, #427276 51%),
-    linear-gradient(35deg, #97a78a 43%, #ffdaaa 44%, #95bfce);
+    repeating-linear-gradient(90deg,#bcc3bf 0 1px,transparent 1px 3px) top / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg,#bcc3bf 0 1px,transparent 1px 3px) bottom / 100% 5px no-repeat,
+    linear-gradient(120deg,#d0d6d0,white 42%,#e4e6df 65%,white);
+  border-inline: 2px solid #c7cbc6;
+  border-radius: 0;
+  transform: rotate(-4deg);
+}
+.sample-pouch::before {
+  background:
+    linear-gradient(#393e39 0 0) 2px 7px / 12px 2px no-repeat,
+    linear-gradient(#7f837e 0 0) 2px 12px / 18px 2px no-repeat,
+    radial-gradient(circle at 25% 72%,white 3px,#b4bab7 4px,transparent 5px),
+    radial-gradient(ellipse 6px 4px at 73% 69%,white 75%,#b4bab7 90%,transparent);
 }
 .print-frames { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.print-stickers { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.print-stickers button { font-size: 13px; line-height: 150%; }
-.print-stickers svg, .print-stickers img { height: 40px; max-width: 100%; }
-.print-stickers button:last-child:not([aria-pressed="true"]) { border-style: dashed; border-color: var(--hint); }
+.print-stickers svg { height: 40px; max-width: 100%; }
 .print-scale { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; }
 .print-scale span + span { font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
 .print-scale input {
@@ -228,17 +250,6 @@ body:has(.card-designer[open]) { overflow: hidden; }
   border-radius: 50%;
   background: var(--paper);
 }
-.sticker-options { display: flex; align-items: center; gap: 8px; }
-.sticker-options label { flex: 1; min-width: 0; }
-.sticker-options button {
-  background: var(--soft);
-  min-width: 48px;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.sticker-options button:last-child { color: var(--color-danger); }
 .card-designer footer {
   display: flex;
   padding: 16px 28px;
@@ -250,10 +261,8 @@ body:has(.card-designer[open]) { overflow: hidden; }
 .card-designer footer > div { width: 42%; flex: none; }
 .card-designer .btn-secondary { background: var(--paper); color: var(--ink); }
 .card-designer footer button:disabled { background: var(--color-chip); color: var(--color-muted); }
-.card-designer[data-expanded="true"] .designer-body { display: block; overflow-y: auto; }
-.card-designer[data-expanded="true"] .print-preview { display: block; position: static; padding: 16px; width: 100%; }
-.card-designer[data-expanded="true"] .print-preview img { margin: auto; max-height: none; }
-.card-designer[data-expanded="true"] .print-preview i { display: none; }
+.card-designer[data-expanded="true"] .designer-body { display: flex; height: 84dvh; }
+.card-designer[data-expanded="true"] .print-stage { flex: 1; }
 @media (max-width: 720px) {
   .card-designer { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .card-designer header { padding: 6px 10px 6px 20px; gap: 8px; }
@@ -263,11 +272,7 @@ body:has(.card-designer[open]) { overflow: hidden; }
   .designer-body { display: flex; flex: 1; flex-direction: column; }
   .print-stage { flex: 1; min-height: 140px; }
   .print-preview { padding: 16px; }
-  .print-preview i { bottom: 12px; right: 12px; }
   .designer-options { flex: none; max-height: 40dvh; padding: 0 20px 14px; }
-  .print-faces { top: 8px; }
-  .card-designer[data-expanded="false"] .print-preview { top: 56px; padding: 10px 16px 16px; }
-  .designer-choices.print-stickers { gap: 4px; }
   .print-stickers button { padding: 8px 1px; }
   .print-scale input { min-width: 0; }
   .designer-tools {
@@ -297,7 +302,10 @@ body:has(.card-designer[open]) { overflow: hidden; }
 }
 @media (max-width: 360px) {
   .designer-options { padding-left: 12px; padding-right: 12px; }
-  .print-stickers button { font-size: 12px; }
+  .print-stickers button, .sticker-tools, .sticker-tools button { font-size: 12px; }
+  .designer-options { max-height: 46dvh; }
+  .designer-tools { margin-bottom: 8px; }
+  .designer-group { gap: 6px; }
   .card-designer footer { padding-left: 12px; padding-right: 12px; }
   .card-designer footer > p { font-size: 12px; }
 }

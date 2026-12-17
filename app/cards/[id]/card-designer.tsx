@@ -1,8 +1,8 @@
-import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { CHARACTERS, FRAMES, prepareStickerPhoto, SIDES, STICKERS, STICKER_SHEET } from "@/app/cards/share-card";
-import type { CardSide, CardStyle } from "@/app/cards/share-card";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { CHARACTERS, FRAMES, STICKERS, STICKER_SHEET } from "@/app/cards/share-card";
+import { paintCard, stickerBounds, type Artwork } from "@/app/cards/paint-card-frame";
+import type { StickerPosition, CardStyle } from "@/app/cards/share-card";
 import "./card-designer.css";
 
 const tools = ["프레임", "글자 크기", "스티커", "전할 말"];
@@ -13,49 +13,97 @@ function openDesigner(dialog: HTMLDialogElement | null) {
   return () => dialog.close();
 }
 
-function CardPreview({ png, expanded, toggle, side }: {
-  side: CardSide;
-  png?: Blob;
+function limit(value: number) {
+  return Math.round(Math.min(100, Math.max(0, value)));
+}
+
+function CardPreview({ art, position, move, expanded, toggle, ready, disabled }: {
+  art?: Artwork;
+  position: StickerPosition;
+  move: (next: StickerPosition) => void;
   expanded: boolean;
   toggle: () => void;
+  ready: boolean;
+  disabled: boolean;
 }) {
-  const image = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    if (!png || !image.current) return;
-    const url = URL.createObjectURL(png);
-    image.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [png]);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; scale: number } | null>(null);
+  const [dragging, setDragging] = useState<StickerPosition | null>(null);
+  const current = dragging ?? position;
+  useLayoutEffect(() => {
+    if (art && canvas.current) paintCard(canvas.current, art, current);
+  }, [art, current]);
 
+  if (!art) return <p role="status">PNG 만드는 중…</p>;
+  const { width, height } = art.paper;
+  const bounds = stickerBounds(art, current);
   return (
-    <button type="button" className="print-preview" onClick={toggle}
-      aria-label={expanded ? "미리보기 줄이기" : "미리보기 확대"} disabled={!png}>
-      {/* The ref owns each temporary, local PNG URL until the next preview. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={image} alt={"내려받을 모약기록 " + SIDES[side]} />
-      {!png && <span role="status">PNG 만드는 중…</span>}
-      <i aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6" />
-          {!expanded && <path d="M10 7v6" />}
-        </svg>
-      </i>
-    </button>
+    <>
+      <div className="print-preview" aria-busy={!ready}>
+        <div className="print-card" style={{ "--fit": "calc(100cqh * " + width + " / " + height + ")" } as CSSProperties}>
+          <button className="preview-image" type="button" disabled={!ready} onClick={toggle}
+            aria-label={expanded ? "미리보기 줄이기" : "미리보기 확대"}>
+            <canvas ref={canvas} aria-label="내려받을 모약기록" />
+          </button>
+          {art.sticker && <button type="button" className="sticker-drag" aria-label="스티커 위치 이동"
+            title="끌어서 옮기거나 방향키를 사용하세요" disabled={disabled}
+            style={{
+              left: (bounds.left + bounds.size / 2) * 100 / width + "%",
+              top: (bounds.top + bounds.size / 2) * 100 / height + "%",
+              width: bounds.size * 100 / width + "%",
+            }}
+            onClick={event => {
+              if (event.detail === 0) move({ ...position, x: position.x < 50 ? 100 : 0 });
+            }}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0 || !canvas.current) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+                scale: width / canvas.current.getBoundingClientRect().width };
+            }}
+            onPointerMove={event => {
+              const start = drag.current;
+              if (!start || start.id !== event.pointerId) return;
+              setDragging({
+                ...position,
+                x: limit(position.x + (event.clientX - start.x) * start.scale * 100 / bounds.rangeX),
+                y: limit(position.y + (event.clientY - start.y) * start.scale * 100 / bounds.rangeY),
+              });
+            }}
+            onPointerUp={event => {
+              if (drag.current?.id === event.pointerId && dragging) move(dragging);
+              drag.current = null;
+              setDragging(null);
+            }}
+            onLostPointerCapture={() => { drag.current = null; setDragging(null); }}
+            onKeyDown={event => {
+              const steps: Record<string, number[]> = {
+                ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5],
+              };
+              const step = steps[event.key];
+              if (!step) return;
+              event.preventDefault();
+              move({ ...position, x: limit(position.x + step[0]), y: limit(position.y + step[1]) });
+            }} />}
+        </div>
+      </div>
+      {!expanded && (
+        <button type="button" className="preview-zoom" aria-label="크게 보기" onClick={toggle}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6M10 7v6" />
+          </svg>
+        </button>
+      )}
+    </>
   );
 }
 
-function Sticker({ name, photo }: { name: CardStyle["sticker"]; photo?: HTMLImageElement }) {
+function Sticker({ name }: { name: CardStyle["sticker"] }) {
   if (name === "none") return (
     <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true" stroke="currentColor" strokeWidth="2">
       <circle cx="20" cy="20" r="14" /><path d="M10 30 30 10" />
     </svg>
   );
-  if (name === "custom") return photo
-    ? <Image src={photo.src} unoptimized width={40} height={40} className="size-10 rounded-sm object-contain" alt="" />
-    : <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <rect x="3" y="5" width="24" height="23" rx="4" /><circle cx="11" cy="13" r="2" />
-        <path d="m4 25 6-5 4 3 6-7 7 6M24 2v9m-4-5h9" />
-      </svg>;
   return (
     <svg width="56" height="40" viewBox="0 0 150 100" aria-hidden="true">
       {CHARACTERS[name].map(({ cell, x, y, size }) => (
@@ -77,52 +125,34 @@ function PhotoSize({ label, value, onChange }: { label: string; value: number; o
   );
 }
 
-export function CardDesigner({ style, side, onSide, onChange, onClose, png, disabled, failed, actions }: {
+export function CardDesigner({ style, onChange, onClose, art, ready, disabled, failed, actions }: {
   style: CardStyle;
-  side: CardSide;
-  onSide: (side: CardSide) => void;
   onChange: (next: CardStyle) => void;
   onClose: () => void;
-  png?: Blob;
+  art?: Artwork;
+  ready: boolean;
   disabled: boolean;
   failed: boolean;
-  actions: (busy: boolean) => ReactNode;
+  actions: ReactNode;
 }) {
   const [tool, setTool] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const { frame, dark, large, stickerPhoto } = style;
-  const busy = checking || disabled;
+  const stage = useRef<HTMLElement>(null);
+  const { frame, dark, large, position } = style;
 
-  function updateFront(changes: Partial<CardStyle>) {
-    onSide("front");
+  function updateStyle(changes: Partial<CardStyle>) {
     onChange({ ...style, ...changes });
+    if (changes.sticker || changes.frame) stage.current?.querySelector(".print-preview")?.scrollTo(0, 0);
   }
 
   function dismiss() {
     if (expanded) setExpanded(false);
-    else if (!busy) onClose();
-  }
-
-  async function attach(file?: File) {
-    if (!file || busy) return;
-    setPhotoError("");
-    setChecking(true);
-    try {
-      const image = await prepareStickerPhoto(file);
-      updateFront({ sticker: "custom", stickerPhoto: image, stickerSize: 100 });
-    } catch {
-      setPhotoError("사진을 열 수 없어요. 10MB 이하의 JPEG, PNG, WebP 사진을 골라 주세요.");
-    } finally {
-      setChecking(false);
-    }
+    else if (!disabled) onClose();
   }
 
   return (
     <dialog ref={openDesigner} aria-labelledby="designer-title" data-dark={dark}
-      data-expanded={expanded} data-side={side} data-large={large} className="card-designer"
+      data-expanded={expanded} data-large={large} className="card-designer"
       onCancel={event => {
         event.preventDefault();
         dismiss();
@@ -131,13 +161,13 @@ export function CardDesigner({ style, side, onSide, onChange, onClose, png, disa
         <h2 id="designer-title">{expanded ? "카드 미리보기" : "공유 카드 꾸미기"}</h2>
         {!expanded && (
           <div className="tone-picker" role="group" aria-label="카드 모드">
-            <button type="button" aria-label="라이트 모드" aria-pressed={!dark} disabled={busy} onClick={() => onChange({ ...style, dark: false })}>
+            <button type="button" aria-label="라이트 모드" aria-pressed={!dark} disabled={disabled} onClick={() => onChange({ ...style, dark: false })}>
               <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
               </svg>
               <span>라이트</span>
             </button>
-            <button type="button" aria-label="다크 모드" aria-pressed={dark} disabled={busy} onClick={() => onChange({ ...style, dark: true })}>
+            <button type="button" aria-label="다크 모드" aria-pressed={dark} disabled={disabled} onClick={() => onChange({ ...style, dark: true })}>
               <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 14A9 9 0 0 1 10 3a8 8 0 0 0 11 11Z"/>
               </svg>
@@ -145,7 +175,7 @@ export function CardDesigner({ style, side, onSide, onChange, onClose, png, disa
             </button>
           </div>
         )}
-        <button type="button" className="designer-close" disabled={busy}
+        <button type="button" className="designer-close" disabled={disabled}
           aria-label={expanded ? "꾸미기로 돌아가기" : "꾸미기 닫기"} onClick={dismiss}>
           <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="m6 6 12 12M18 6 6 18" />
@@ -153,40 +183,38 @@ export function CardDesigner({ style, side, onSide, onChange, onClose, png, disa
         </button>
       </header>
       <div className="designer-body">
-        <section className="print-stage" aria-label="카드 미리보기">
-          {!expanded && <div className="print-faces" role="group" aria-label="카드 앞뒷면">
-            {(["front", "back"] as const).map(face =>
-              <button type="button" key={face} aria-pressed={side === face}
-                disabled={busy} onClick={() => onSide(face)}>{SIDES[face]}</button>
-            )}
-          </div>}
+        <section ref={stage} className="print-stage" aria-label="카드 미리보기">
           {failed ? <p role="alert">미리보기를 만들지 못했어요.</p>
-            : <CardPreview key={side} side={side} png={png} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
+            : <CardPreview art={art} position={position} move={next => updateStyle({ position: next })}
+                ready={ready} disabled={disabled} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
         </section>
         {!expanded && <div className="designer-options">
           <div className="designer-tools" role="group" aria-label="꾸미기 항목">
             {tools.map((label, index) =>
-              <button type="button" key={label} aria-pressed={tool === index} disabled={busy} onClick={() => { setTool(index); if (index !== 1) onSide("front"); }}>{label}</button>
+              <button type="button" key={label} aria-pressed={tool === index} disabled={disabled} onClick={() => {
+                setTool(index);
+                if (index === 2 || index === 0) stage.current?.querySelector(".print-preview")?.scrollTo(0, 0);
+              }}>{label}</button>
             )}
           </div>
-          <fieldset disabled={busy} className="designer-fields">
+          <fieldset disabled={disabled} className="designer-fields">
             <div className="designer-group" data-active={tool === 0}>
               <h3>프레임</h3>
               <div className="designer-choices print-frames" role="group" aria-label="프레임">
                 {(Object.keys(FRAMES) as (keyof typeof FRAMES)[]).map(name => (
-                  <button type="button" key={name} aria-pressed={name === frame} onClick={() => updateFront({ frame: name })}>
+                  <button type="button" key={name} aria-pressed={name === frame} onClick={() => updateStyle({ frame: name })}>
                     <i className={"sample-frame sample-" + name} aria-hidden="true" />{FRAMES[name]}
                   </button>
                 ))}
               </div>
-              <PhotoSize label="제품 사진 크기" value={style.photoSize} onChange={photoSize => updateFront({ photoSize })} />
+              <PhotoSize label="제품 사진 크기" value={style.photoSize} onChange={photoSize => updateStyle({ photoSize })} />
             </div>
             <div className="designer-group" data-active={tool === 1}>
               <h3>글자 크기</h3>
               <div className="designer-choices text-sizes" role="group" aria-label="글자 크기">
                 {[false, true].map(big =>
                   <button key={String(big)} type="button" aria-pressed={big === large}
-                    onClick={() => onChange({ ...style, large: big })}>
+                    onClick={() => updateStyle({ large: big })}>
                     <b aria-hidden="true">가</b>{big ? "큰 글씨" : "기본"}
                   </button>
                 )}
@@ -197,34 +225,22 @@ export function CardDesigner({ style, side, onSide, onChange, onClose, png, disa
               <div className="designer-choices print-stickers" role="group" aria-label="스티커">
                 {(Object.keys(STICKERS) as (keyof typeof STICKERS)[]).map(name => (
                   <button type="button" key={name} aria-pressed={style.sticker === name} aria-label={STICKERS[name]}
-                    onClick={() => {
-                      setPhotoError("");
-                      if (name === "custom" && !stickerPhoto) input.current?.click();
-                      else updateFront({ sticker: name });
-                    }}>
-                    <Sticker name={name} photo={stickerPhoto} />{STICKERS[name]}
+                    onClick={() => updateStyle({ sticker: name })}>
+                    <Sticker name={name} />{STICKERS[name]}
                   </button>
                 ))}
               </div>
-              <input ref={input} hidden type="file" aria-label="사진 스티커 추가" accept="image/jpeg,image/png,image/webp"
-                onChange={event => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  void attach(file);
-                }} />
-              {style.sticker === "custom" && stickerPhoto && (
-                <div className="sticker-options">
-                  <PhotoSize label="사진 스티커 크기" value={style.stickerSize}
-                    onChange={stickerSize => updateFront({ stickerSize })} />
-                  <button type="button" onClick={() => input.current?.click()}>교체</button>
-                  <button type="button" onClick={() => {
-                    setPhotoError("");
-                    updateFront({ sticker: "none", stickerPhoto: undefined, stickerSize: 100 });
-                  }}>삭제</button>
+              {style.sticker !== "none" && (
+                <div className="sticker-tools">
+                  <span>사진 위에서 스티커를 끌어 옮겨 보세요.</span>
+                  <button type="button" aria-pressed={position.flipped}
+                    onClick={() => updateStyle({ position: { ...position, flipped: !position.flipped } })}>
+                    <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M7 4 1 16h6ZM13 4l6 12h-6Z" /><path d="M10 1v18" strokeDasharray="3 2"/>
+                    </svg>좌우 반전
+                  </button>
                 </div>
               )}
-              {checking && <p role="status">사진 스티커를 준비하고 있어요.</p>}
-              {photoError && <p role="alert" className="text-danger">{photoError}</p>}
             </div>
             <div className="designer-group" data-active={tool === 3}>
               <div className="flex items-center justify-between">
@@ -233,14 +249,14 @@ export function CardDesigner({ style, side, onSide, onChange, onClose, png, disa
               </div>
               <textarea id="share-message" rows={2} value={style.message} maxLength={60}
                 placeholder="선물에 담을 한마디를 적어 주세요"
-                onChange={event => updateFront({ message: event.currentTarget.value })} />
+                onChange={event => updateStyle({ message: event.currentTarget.value })} />
             </div>
           </fieldset>
         </div>}
       </div>
       {!expanded && <footer>
-        <p>앞면은 제품 사진과 이름, 뒷면은 용도와 쓰는 법을 담아요.</p>
-        {actions(checking)}
+        <p>사진과 설명을 한 장으로 저장해요.</p>
+        {actions}
       </footer>}
     </dialog>
   );

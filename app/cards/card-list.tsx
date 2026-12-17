@@ -5,7 +5,8 @@ import type { SavedCard } from "@/app/cards/card.store";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listMedicineCards } from "@/app/cards/card.store";
+import { CardExport } from "@/app/cards/[id]/card-export";
+import { getMedicineCard, listMedicineCards } from "@/app/cards/card.store";
 import { CabinetGuide, isFirstCabinetVisit, useCabinetGuide } from "@/app/cards/cabinet-guide";
 import { ExampleButton, ExampleRecord } from "@/app/cards/example-record";
 import { CabinetProfile } from "@/app/cards/cabinet-profile";
@@ -13,6 +14,7 @@ import { CabinetFeedback } from "@/app/cards/cabinet-feedback";
 import { feedbackOnArrival, type FeedbackView } from "@/app/cards/feedback.store";
 import { isSupabaseConfigured } from "@/app/cards/supabase.config";
 import { RecordIcon } from "@/app/cards/record-icon";
+import { useSaveNotice } from "@/app/cards/save-notice";
 import { STORAGE_NOTE } from "@/app/cards/storage-note";
 
 type CardListState =
@@ -52,6 +54,24 @@ export function CardList() {
   const { active: guiding, setActive } = useCabinetGuide();
   const [example, setExample] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackView>("idle");
+  const [exporting, setExporting] = useState<{ id: string; photo: Blob } | null>(null);
+  const notify = useSaveNotice();
+
+  function updateCard(id: string, next?: SavedCard) {
+    setList(current => current.status !== "ready" ? current : {
+      ...current,
+      cards: current.cards.flatMap(card => {
+        if (card.id !== id) return [card];
+        return next ? [{ ...next, photo: card.photo }] : [];
+      }),
+    });
+    if (!next) {
+      setExporting(null);
+      notify({ text: "이 기록은 더 이상 약장에 없어요." });
+    }
+  }
+
+  const selected = list.status === "ready" && exporting && list.cards.find(item => item.id === exporting.id);
   const count = list.status === "ready" ? list.cards.length : 0;
   const direction = useCabinetScroll(count > 0);
 
@@ -121,12 +141,20 @@ export function CardList() {
           <NewRecordLink />
         </div>
       ) : (
-        <CabinetContents cards={list.cards} compact={direction === "down"} />
+        <CabinetContents cards={list.cards} compact={direction === "down"}
+          onCreate={(id, photo, latest) => {
+            updateCard(id, latest);
+            if (latest) setExporting({ id, photo });
+          }} />
       )}
       {list.status === "ready" && !count && <ExampleButton onClick={() => setExample(true)} />}
       <p className="border-t border-line-subtle pt-4 text-sm break-keep text-muted">{STORAGE_NOTE}</p>
       {isSupabaseConfigured && list.status === "ready" && (
         <CabinetFeedback view={feedback} setView={setFeedback} />
+      )}
+      {selected && exporting && (
+        <CardExport card={selected} photo={exporting.photo} onDismiss={() => setExporting(null)}
+          onCardChange={next => updateCard(selected.id, next)} />
       )}
       {example ? (
         <ExampleRecord
@@ -157,7 +185,9 @@ function NewRecordLink({ floating = false, compact = false }: { floating?: boole
   );
 }
 
-function CabinetContents({ cards, compact }: { cards: SavedCard[]; compact: boolean }) {
+type OpenExport = (id: string, photo: Blob, latest?: SavedCard) => void;
+
+function CabinetContents({ cards, compact, onCreate }: { cards: SavedCard[]; compact: boolean; onCreate: OpenExport }) {
   if (cards.length === 0) {
     return (
       <section className="empty-cabinet flex flex-col items-center pt-8 pb-5 text-center break-keep">
@@ -180,15 +210,30 @@ function CabinetContents({ cards, compact }: { cards: SavedCard[]; compact: bool
       <NewRecordLink floating compact={compact} />
       <ul aria-label="저장한 모약기록" className="grid grid-cols-2 gap-4">
         {cards.map((card) => (
-          <CardTile key={card.id} card={card} />
+          <CardTile key={card.id} card={card} onCreate={onCreate} />
         ))}
       </ul>
     </>
   );
 }
 
-function CardTile({ card }: { card: SavedCard }) {
+function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport }) {
   const photo = useCardPhoto(card.photo);
+  const [opening, setOpening] = useState(false);
+  const notify = useSaveNotice();
+
+  async function openCard() {
+    if (!photo.blob || opening) return;
+    setOpening(true);
+    try {
+      onCreate(card.id, photo.blob, await getMedicineCard(card.id));
+    } catch {
+      notify({ text: "기록을 불러오지 못했어요. 다시 눌러 주세요." });
+    } finally {
+      setOpening(false);
+    }
+  }
+
   return (
     <li className="relative min-w-0 overflow-hidden rounded-2xl border border-line-subtle bg-surface hover:border-line focus-within:outline-2 focus-within:outline-sky">
       <div className="relative aspect-square w-full">
@@ -202,6 +247,20 @@ function CardTile({ card }: { card: SavedCard }) {
         {card.name ? <strong className="line-clamp-2">{card.name}</strong> : <span className="chip">이름 미확인</span>}
         {card.purpose ? <span className="line-clamp-2 text-muted">{card.purpose}</span> : <span className="chip">용도 미확인</span>}
       </Link>
+      <button type="button" aria-haspopup="dialog" title="공유 카드 만들기"
+        aria-label={`${card.name || "이름 미확인"} 공유 카드 만들기`}
+        disabled={!photo.blob || opening} aria-busy={opening} onClick={openCard}
+        className="absolute top-1 right-1 grid size-11 place-items-center rounded-full disabled:opacity-50">
+        <span className="grid size-9 place-items-center rounded-full border border-line-subtle bg-background shadow-sm hover:bg-tint">
+          {opening ? <span className="size-4 animate-spin rounded-full border-2 border-line border-t-foreground" /> : (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M3 16l5-5 4 4 2-2 6 5" />
+              <path d="m18 1 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="#ff6f0f" stroke="#ff6f0f" strokeWidth="1" />
+            </svg>
+          )}
+        </span>
+      </button>
     </li>
   );
 }

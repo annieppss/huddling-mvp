@@ -1,7 +1,6 @@
-export const FRAMES = { plain: "심플", polaroid: "폴라로이드", foil: "컬렉션" };
-export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께", custom: "내 사진" };
-export const SIDES = { front: "앞면", back: "뒷면" };
-export type CardSide = keyof typeof SIDES;
+export const FRAMES = { plain: "기본", pouch: "약봉지", foil: "컬렉션" };
+export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께" };
+export type StickerPosition = { x: number; y: number; flipped: boolean };
 export type CardStyle = {
   frame: keyof typeof FRAMES;
   sticker: keyof typeof STICKERS;
@@ -9,13 +8,12 @@ export type CardStyle = {
   dark: boolean;
   message: string;
   photoSize: number;
-  stickerPhoto?: HTMLImageElement;
-  stickerSize: number;
+  position: StickerPosition;
 };
 
 export const DEFAULT_STYLE: CardStyle = {
   frame: "plain", sticker: "none", large: false, dark: false, message: "",
-  photoSize: 100, stickerSize: 100,
+  photoSize: 100, position: { x: 100, y: 100, flipped: false },
 };
 
 // Each character occupies one square in the transparent sprite sheet.
@@ -32,25 +30,4 @@ export async function loadImage(src: string) {
   image.src = src;
   await image.decode();
   return image;
-}
-
-// Keep only a scaled, metadata-free copy in the editor. Never touch the saved product photo.
-export async function prepareStickerPhoto(file: File) {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10_000_000) {
-    throw new Error("10MB 이하의 JPEG, PNG, WebP 사진을 골라 주세요.");
-  }
-
-  const source = await createImageBitmap(file);
-  try {
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 512 / Math.max(source.width, source.height));
-    canvas.width = Math.max(1, Math.round(source.width * scale));
-    canvas.height = Math.max(1, Math.round(source.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error();
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    return await loadImage(canvas.toDataURL("image/webp"));
-  } finally {
-    source.close();
-  }
 }

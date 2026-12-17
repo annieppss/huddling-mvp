@@ -2,10 +2,10 @@ import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { getCardExportEvidence } from "@/app/cards/card.types";
 import type { MedicineCard } from "@/app/cards/card.types";
 import {
-  box, drawPaper, drawProduct, drawSticker, palette, CONTENT, FONT, PAD, WIDTH,
+  box, drawPaper, drawProduct, paintCard, palette, photoTop, stickerTile, CONTENT, FONT, PAD, PHOTO_HEIGHT, WIDTH,
 } from "@/app/cards/paint-card-frame";
 import { DEFAULT_STYLE } from "@/app/cards/share-card";
-import type { CardSide, CardStyle } from "@/app/cards/share-card";
+import type { CardStyle } from "@/app/cards/share-card";
 
 function wrapLines(context: CanvasRenderingContext2D, text: string, width: number) {
   const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
@@ -48,10 +48,7 @@ function encodePng(canvas: HTMLCanvasElement) {
   });
 }
 
-// The direct download remains a single page. The editor renders a matched front and back.
-export async function createCardPng(
-  card: MedicineCard, style: CardStyle = DEFAULT_STYLE, side: CardSide | "single" = "single",
-) {
+export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAULT_STYLE) {
   if (!getCardExportEvidence(card)) throw new Error("Not ready to export");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -59,7 +56,6 @@ export async function createCardPng(
   const ctx = context;
 
   const colors = palette(style);
-  const single = side === "single";
   const [name, purpose, instructions, ...details] = getCardDisplayFields(card);
   const notice = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
   const large = style.large;
@@ -99,76 +95,44 @@ export async function createCardPng(
     };
   }
 
-  function begin(height: number) {
-    canvas.width = WIDTH;
-    canvas.height = height;
-    ctx.textBaseline = "middle";
-    drawPaper(ctx, style, side);
-  }
-
-  async function product(top: number, height: number) {
-    const photo = await createImageBitmap(card.photo);
-    try {
-      drawProduct(ctx, photo, style, top, height);
-    } finally {
-      photo.close();
-    }
-  }
-
-  if (side === "front") {
-    const film = style.frame === "polaroid";
-    const photoTop = film ? PAD : 126;
-    const photoHeight = film ? CONTENT : 638;
-    const captionTop = photoTop + photoHeight;
-    const sticker = style.sticker !== "none";
-    const title = value(name.value, CONTENT - (sticker ? 248 : 0), large ? 80 : 58, 800);
-    const message = style.message.trim()
-      ? block(style.message.trim(), CONTENT, large ? 56 : 36, 600, 145) : null;
-    const captionHeight = Math.max(sticker ? 224 : 168, title.height + 64);
-    const messageTop = captionTop + captionHeight;
-    // Either side can be saved on its own. Keep the source and both notices on each file.
-    const footer = block(notice.join("\n") + "  ·  출처 " + card.source,
-      CONTENT - 48, large ? 34 : 28, 600, 150);
-    const footerTop = messageTop + (message ? message.height + 40 : 0);
-    begin(footerTop + footer.height + 36 + PAD);
-    await product(photoTop, photoHeight);
-    title.paint(PAD, captionTop + Math.round((captionHeight - title.height) / 2));
-    await drawSticker(ctx, style, WIDTH - PAD - 112, captionTop + Math.round(captionHeight / 2));
-    if (message) {
-      box(ctx, PAD, messageTop - 12, CONTENT, 2, 0, colors.line);
-      message.paint(PAD, messageTop + 10);
-    }
-    box(ctx, PAD, footerTop, CONTENT, footer.height + 36, 20, colors.tint);
-    footer.paint(PAD + 24, footerTop + 18);
-    return encodePng(canvas);
-  }
-
-  const title = value(name.value, CONTENT, large ? 78 : single ? 48 : 56, 800);
+  const top = photoTop(style);
+  const bodyTop = top + PHOTO_HEIGHT + 26;
+  const title = value(name.value, CONTENT, large ? 80 : 52, 800);
+  const gap = large ? 32 : 24;
   const rows = [purpose, instructions].map(field => ({
-    label: block(field.label, CONTENT, large ? 42 : single ? 28 : 32, 700),
-    content: value(field.value, CONTENT, large ? 66 : single ? 36 : 44, large ? 700 : 600),
+    label: block(field.label, CONTENT, large ? 44 : 30, 700),
+    content: value(field.value, CONTENT, large ? 72 : 40, large ? 700 : 600),
   }));
-  const bodyTop = single ? 440 : 138;
-  const gap = single ? 24 : 36;
-  const detailsTop = bodyTop + title.height + rows.reduce(
-    (height, row) => height + gap + row.label.height + row.content.height, 0,
-  ) + gap;
+  const message = style.message.trim()
+    ? block(style.message.trim(), CONTENT - 48, large ? 58 : 36, 700) : null;
+  const bodyEnd = bodyTop + title.height + rows.reduce(
+    (total, row) => total + gap + row.label.height + row.content.height, 0,
+  );
+  const detailsTop = bodyEnd + gap + (message ? message.height + gap + 40 : 0);
 
-  // Stack metadata on the back to give long sources a full-width reading line.
+  // Let the same fields reflow when the type is too large for three columns.
   const column = Math.floor(CONTENT / 3);
-  const labelWidth = large ? 204 : 162;
+  const labelWidth = 204;
   const meta = details.map(field => {
-    const label = block(field.label, single ? column - 8 : labelWidth, large ? 40 : single ? 26 : 32, 600);
-    const content = value(field.value, single ? column - 8 : CONTENT - labelWidth, large ? 50 : single ? 31 : 38, 700);
+    const label = block(field.label, large ? labelWidth : column - 8, large ? 42 : 28, 600);
+    const content = value(field.value, large ? CONTENT - labelWidth : column - 8, large ? 52 : 32, 700);
     return { label, content, height: Math.max(label.height, content.height) };
   });
-  const metaHeight = single
-    ? Math.max(...meta.map(row => row.label.height + 6 + row.content.height)) + 44
-    : meta.reduce((total, row) => total + row.height + 16, 32);
-  const warningTop = detailsTop + metaHeight + 30;
-  const warning = block(notice.join("\n"), CONTENT - 48, large ? 40 : single ? 28 : 31, 600, 150);
-  begin(warningTop + warning.height + 48 + PAD);
-  if (single) await product(126, 290);
+  const metaHeight = large
+    ? meta.reduce((total, row) => total + row.height + 16, 32)
+    : Math.max(...meta.map(row => row.label.height + 6 + row.content.height)) + 44;
+  const warningTop = detailsTop + metaHeight + 26;
+  const warning = block(notice.join("\n"), CONTENT - 48, large ? 42 : 30, 600, 150);
+  canvas.width = WIDTH;
+  canvas.height = warningTop + warning.height + 48 + (style.frame === "pouch" ? 76 : PAD);
+  ctx.textBaseline = "middle";
+  drawPaper(ctx, style);
+  const product = await createImageBitmap(card.photo);
+  try {
+    drawProduct(ctx, product, style, top, PHOTO_HEIGHT);
+  } finally {
+    product.close();
+  }
 
   title.paint(PAD, bodyTop);
   let y = bodyTop + title.height;
@@ -179,10 +143,14 @@ export async function createCardPng(
     row.content.paint(PAD, y);
     y += row.content.height;
   }
+  if (message) {
+    box(ctx, PAD, bodyEnd + gap, CONTENT, message.height + 40, 18, colors.surface);
+    message.paint(PAD + 24, bodyEnd + gap + 20);
+  }
   for (const top of [detailsTop, detailsTop + metaHeight]) box(ctx, PAD, top, CONTENT, 2, 0, colors.line);
   y = detailsTop + 24;
   meta.forEach((row, i) => {
-    if (single) {
+    if (!large) {
       const left = PAD + i * column;
       row.label.paint(left, detailsTop + 22, colors.muted);
       row.content.paint(left, detailsTop + 28 + row.label.height);
@@ -194,5 +162,8 @@ export async function createCardPng(
   });
   box(ctx, PAD, warningTop, CONTENT, warning.height + 48, 20, colors.tint);
   warning.paint(PAD + 24, warningTop + 24);
-  return encodePng(canvas);
+  const art = { paper: canvas, sticker: await stickerTile(style), top };
+  const output = art.sticker ? document.createElement("canvas") : canvas;
+  if (art.sticker) paintCard(output, art, style.position);
+  return { png: await encodePng(output), art };
 }
