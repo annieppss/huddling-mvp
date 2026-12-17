@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listMedicineCards } from "@/app/cards/card.store";
+import { CabinetGuide, isFirstCabinetVisit, useCabinetGuide } from "@/app/cards/cabinet-guide";
+import { ExampleButton, ExampleRecord } from "@/app/cards/example-record";
 import { CabinetProfile } from "@/app/cards/cabinet-profile";
 import { RecordIcon } from "@/app/cards/record-icon";
 import { STORAGE_NOTE } from "@/app/cards/storage-note";
@@ -44,6 +46,8 @@ function useCabinetScroll(hasCards: boolean) {
 
 export function CardList() {
   const [list, setList] = useState<CardListState>({ status: "loading" });
+  const { active: guiding, setActive } = useCabinetGuide();
+  const [example, setExample] = useState(false);
   const count = list.status === "ready" ? list.cards.length : 0;
   const direction = useCabinetScroll(count > 0);
 
@@ -54,7 +58,9 @@ export function CardList() {
       try {
         const cards = await listMedicineCards();
 
-        if (active) setList({ status: "ready", cards });
+        if (!active) return;
+        if (isFirstCabinetVisit() && cards.length === 0) setActive(true);
+        setList({ status: "ready", cards });
       } catch {
         if (active) setList({ status: "error" });
       }
@@ -64,8 +70,9 @@ export function CardList() {
 
     return () => {
       active = false;
+      setExample(false);
     };
-  }, []);
+  }, [setActive]);
 
   if (list.status === "loading") {
     return (
@@ -96,7 +103,7 @@ export function CardList() {
             )}
           </Link>
         </h1>
-        <CabinetProfile />
+        <CabinetProfile onReplay={() => setActive(true)} onExample={() => setExample(true)} />
       </header>
       {list.status === "error" ? (
         <div className="space-y-4">
@@ -106,7 +113,16 @@ export function CardList() {
       ) : (
         <CabinetContents cards={list.cards} compact={direction === "down"} />
       )}
+      {list.status === "ready" && !count && <ExampleButton onClick={() => setExample(true)} />}
       <p className="border-t border-line-subtle pt-4 text-sm break-keep text-muted">{STORAGE_NOTE}</p>
+      {example ? (
+        <ExampleRecord
+          onBack={() => { setExample(false); setActive(false); }}
+          onStart={() => setExample(false)}
+        />
+      ) : guiding ? (
+        <CabinetGuide step={1} onExample={() => setExample(true)} />
+      ) : null}
     </>
   );
 }
@@ -131,7 +147,7 @@ function NewRecordLink({ floating = false, compact = false }: { floating?: boole
 function CabinetContents({ cards, compact }: { cards: SavedCard[]; compact: boolean }) {
   if (cards.length === 0) {
     return (
-      <section className="flex flex-col items-center py-12 text-center break-keep">
+      <section className="empty-cabinet flex flex-col items-center pt-8 pb-5 text-center break-keep">
         <Image
           src="/rami-chick.png"
           alt="달걀 껍질을 쓴 병아리와 람이"

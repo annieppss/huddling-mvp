@@ -1,0 +1,264 @@
+.example-button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 100px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  word-break: keep-all;
+  border-radius: 16px;
+  border: 1px solid var(--color-line-subtle);
+  background: var(--color-surface);
+}
+
+.example-thumb {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 12px;
+  background: var(--background);
+}
+
+.example-button .text-sm {
+  color: var(--color-muted);
+}
+
+body:has(.cabinet-guide[open], .example-detail[open]) {
+  overflow: hidden;
+}
+
+/* Keep the context behind the tour, without a second copy of the controls. */
+.app-screen:has(.cabinet-guide[open]) > :is(.empty-cabinet, .example-button, .record-fab),
+form:has(.cabinet-guide[open]) #card-photo {
+  visibility: hidden;
+}
+
+form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
+  opacity: 25%;
+}
+
+.guide-copy h2:focus { outline: none; }
+
+.cabinet-guide {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: white;
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior: contain;
+  word-break: keep-all;
+}
+
+.cabinet-guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.cabinet-guide::backdrop {
+  background: linear-gradient(#141416b3, #131315cf 46%, #141416c9);
+  backdrop-filter: blur(1px);
+}
+
+.cabinet-guide button {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.cabinet-guide button:enabled:active { filter: brightness(90%); }
+
+.cabinet-guide button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+
+.guide-body {
+  width: 100%;
+  max-width: 576px;
+  margin: 0 auto;
+  padding: clamp(32px, 14dvh, 120px) 20px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 0 auto;
+}
+
+.guide-mascot {
+  width: 144px;
+  border-radius: 32px;
+  margin-bottom: 24px;
+  box-shadow: 0 12px 34px #18151426;
+}
+
+.guide-copy h2 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 140%;
+}
+
+.guide-copy b {
+  background: linear-gradient(transparent 68%, #ff6f0fbd 68% 90%, transparent 90%);
+}
+
+.guide-copy p {
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.guide-target {
+  position: relative;
+  justify-content: center;
+  box-shadow: 0 0 0 1px #ffad76, 0 0 12px #ff6f0f66, 0 0 32px #ff6f0f4d;
+}
+
+.guide-record {
+  min-height: 48px;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--foreground);
+  font-weight: 700;
+  margin: 24px 0 36px;
+}
+
+.guide-arrow {
+  position: absolute;
+  color: white;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.guide-record .guide-arrow {
+  left: calc(100% + 10px);
+  bottom: 18px;
+}
+
+.cabinet-guide .example-button,
+.guide-practice {
+  background: linear-gradient(110deg, #ffffff3b, #ffffff26);
+  backdrop-filter: blur(10px);
+  border: 1px solid #ffffff8c;
+  box-shadow: 0 4px 18px #21170e14, 0 0 18px #ff6f0f14;
+}
+
+.cabinet-guide .example-thumb {
+  width: 64px;
+  background: transparent;
+}
+
+.example-thumb img, .guide-practice img {
+  transform: scale(118%);
+}
+
+.cabinet-guide .example-button .text-sm {
+  color: white;
+}
+
+.cabinet-guide[data-step="2"] .guide-body {
+  padding-top: min(216px, 28dvh);
+}
+
+.guide-photo {
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  gap: 12px;
+  justify-content: flex-start;
+  background: white;
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 150%;
+  margin-bottom: 52px;
+}
+
+.guide-photo .guide-arrow {
+  left: max(0px, calc(50% - 158px));
+  top: calc(100% + 8px);
+}
+
+.guide-practice {
+  margin-top: 28px;
+  padding: 6px 16px;
+  min-height: 56px;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 150%;
+  font-weight: 650;
+  border-radius: 14px;
+}
+
+.guide-footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  background: #15151752;
+  backdrop-filter: blur(12px);
+  padding: 10px max(20px, calc((100% - 536px) / 2)) calc(12px + env(safe-area-inset-bottom));
+}
+
+.guide-footer button {
+  min-height: 44px;
+  gap: 4px;
+  border-radius: 8px;
+}
+
+.guide-footer > button:first-child { justify-self: start; }
+.guide-footer > button:last-child { justify-self: end; }
+.guide-pages { display: flex; }
+
+.guide-pages button {
+  justify-content: center;
+  width: 36px;
+}
+
+.guide-pages button::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #ffffffab;
+  border-radius: 8px;
+}
+
+.guide-pages button:disabled { cursor: default; }
+
+.guide-pages button:disabled::after {
+  background: var(--color-brand);
+  width: 26px;
+}
+
+@media (max-height: 700px) {
+  .guide-body { padding-top: 12dvh; }
+  .guide-mascot { width: 112px; margin-bottom: 14px; border-radius: 24px; }
+  .guide-record { margin: 16px 0 24px; }
+  .guide-record .guide-arrow { height: 62px; bottom: 16px; }
+  .guide-footer { padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+  .cabinet-guide[data-step="2"] .guide-body { padding-top: min(216px, 32dvh); }
+}
+
+@media (max-width: 355px) {
+  .guide-copy h2 { font-size: 19px; }
+  .guide-copy p, .example-button { font-size: 15px; line-height: 150%; }
+  .example-button { padding: 8px 10px; gap: 8px; }
+  .example-button .text-sm { font-size: 13px; line-height: 150%; }
+  .example-button .example-thumb { width: 56px; }
+  .guide-photo .guide-arrow { width: 60px; }
+}
+
+@media (max-height: 500px) {
+  .guide-body, .cabinet-guide[data-step="2"] .guide-body { padding-top: 20px; }
+  .guide-mascot { display: none; }
+  .guide-body .example-button { min-height: 72px; padding-block: 6px; }
+  .guide-body .example-thumb { height: 52px; }
+}

@@ -6,7 +6,8 @@ import type { FormEvent } from "react";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { CardDelete } from "@/app/cards/[id]/card-delete";
 import { CardExport } from "@/app/cards/[id]/card-export";
-import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
+import { CardSummary } from "@/app/cards/card-summary";
+import { getCardNotice } from "@/app/cards/card-display";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { getMedicineCard, updateMedicineCard } from "@/app/cards/card.store";
 import type { SavedCard } from "@/app/cards/card.store";
@@ -20,14 +21,6 @@ const DETAIL_MESSAGES = {
   missing: "이 브라우저에서 열 수 있는 모약기록이 없어요. 내 약장으로 돌아가 주세요.",
   error: "모약기록을 불러오지 못했어요. 새로고침해 주세요.",
 };
-
-function FieldValue({ value }: { value: string }) {
-  return value === "미확인" || value === "모름" ? (
-    <span className="chip">{value}</span>
-  ) : (
-    value
-  );
-}
 
 export function CardDetails({ id }: { id: string }) {
   const [detail, setDetail] = useState<CardDetailState>({ status: "loading" });
@@ -104,7 +97,6 @@ export function CardDetails({ id }: { id: string }) {
   }
 
   const { card } = detail;
-  const displayFields = getCardDisplayFields(card);
 
   return (
     <div className="space-y-4">
@@ -130,29 +122,7 @@ export function CardDetails({ id }: { id: string }) {
         </form>
       ) : (
         <>
-          <h2 className="[overflow-wrap:anywhere] text-xl font-bold">
-            <FieldValue value={displayFields[0].value} />
-          </h2>
-          <dl className="space-y-4">
-            {displayFields.slice(1, 3).map(({ label, value }) => (
-              <div key={label}>
-                <dt className="text-sm font-medium text-muted">{label}</dt>
-                <dd className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base">
-                  <FieldValue value={value} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <dl className="panel space-y-3">
-            {displayFields.slice(3).map(({ label, value }) => (
-              <div key={label} className="flex min-w-0 items-center justify-between gap-4">
-                <dt className="text-sm font-medium text-muted">{label}</dt>
-                <dd className="break-words">
-                  <FieldValue value={value} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <CardSummary card={card} />
           <div className="space-y-4">
             <button
               type="button"

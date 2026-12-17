@@ -4,6 +4,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { CabinetGuide, useCabinetGuide } from "@/app/cards/cabinet-guide";
+import { ExamplePhoto, ExampleRecord } from "@/app/cards/example-record";
+import type { MedicineCardFields } from "@/app/cards/card.types";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { addMedicineCard } from "@/app/cards/card.store";
@@ -18,6 +21,9 @@ type PhotoSelection =
 
 export function CardForm() {
   const router = useRouter();
+  const { active: guiding } = useCabinetGuide();
+  const input = useRef<HTMLInputElement>(null);
+  const [practice, setPractice] = useState(false);
   const notify = useSaveNotice();
   const [photo, setPhoto] = useState<PhotoSelection>({ status: "empty" });
   const [saveError, setSaveError] = useState("");
@@ -37,6 +43,7 @@ export function CardForm() {
     }
 
     saving.current = false;
+    setPractice(false);
     setFormKey((key) => key + 1);
     setPhoto({ status: "empty" });
     setSaveError("");
@@ -133,8 +140,17 @@ export function CardForm() {
     });
   }
 
+  if (practice) return <PracticeForm onExit={startEmptyForm} />;
+
   return (
     <form key={formKey} onSubmit={saveCard}>
+      {guiding && (
+        <CabinetGuide
+          step={2}
+          onPhoto={() => input.current?.click()}
+          onPractice={() => setPractice(true)}
+        />
+      )}
       <fieldset disabled={isSaving} className="min-w-0 space-y-4">
         <div>
           <label htmlFor="card-photo" className="font-semibold">
@@ -147,6 +163,7 @@ export function CardForm() {
             JPEG, PNG, WebP · 최대 10MB
           </p>
           <input
+            ref={input}
             id="card-photo"
             type="file"
             accept={PHOTO_TYPES.join(",")}
@@ -194,6 +211,30 @@ export function CardForm() {
           {isSaving ? "저장 중…" : "저장"}
         </button>
       </fieldset>
+    </form>
+  );
+}
+
+// Sample data is intentionally disconnected from the photo picker and store.
+function PracticeForm({ onExit }: { onExit: () => void }) {
+  const [preview, setPreview] = useState<MedicineCardFields | null>(null);
+  return (
+    <form className="space-y-4" onSubmit={(event) => {
+      event.preventDefault();
+      setPreview(readCardFields(new FormData(event.currentTarget)));
+    }}>
+      <section className="panel space-y-3">
+        <div className="flex items-center gap-2">
+          <h2 className="font-bold">예시 사진으로 체험하기</h2>
+          <span className="chip">체험용</span>
+        </div>
+        <p className="text-sm text-muted">입력한 내용은 내 약장에 저장되지 않아요.</p>
+        <div className="flex justify-center"><ExamplePhoto width={240} /></div>
+        <button type="button" className="btn-secondary w-full" onClick={onExit}>새 기록으로 전환</button>
+      </section>
+      <CardFields />
+      <button type="submit" className="btn-primary w-full">기록 미리보기</button>
+      {preview && <ExampleRecord trial={preview} onBack={() => setPreview(null)} />}
     </form>
   );
 }
