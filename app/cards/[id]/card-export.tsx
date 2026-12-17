@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { CardDesigner } from "@/app/cards/[id]/card-designer";
+import { DEFAULT_STYLE, needsPhoto } from "@/app/cards/share-card";
 import { createCardPng } from "@/app/cards/card-png";
 import {
   CLASSIFICATION_EVIDENCE_OPTIONS,
@@ -47,7 +49,11 @@ export function CardExport({
 }) {
   const [pending, setPending] = useState<"evidence" | "png" | null>(null);
   const [error, setError] = useState("");
-  const [prepared, setPrepared] = useState<{ key: string; png: Blob } | null>(null);
+  const [style, setStyle] = useState(DEFAULT_STYLE);
+  const [editing, setEditing] = useState(false);
+  const [prepared, setPrepared] = useState<{
+    key: string; style: typeof style; photo: Blob; png?: Blob;
+  } | null>(null);
   const canShare = useSyncExternalStore(subscribeToNothing, canShareImageFile, () => false);
   const allowedCategory = isExportableCategory(card.category);
   const evidence = getCardExportEvidence(card);
@@ -56,26 +62,34 @@ export function CardExport({
       ? BLOCKED_MESSAGES[card.category]
       : evidence ? "" : "분류 근거를 고르면 PNG로 내려받을 수 있어요.";
 
-  const exportKey = evidence
-    ? JSON.stringify([card.id, card.name, card.purpose, card.instructions, card.expiryDate, card.category, card.source, evidence])
-    : "";
-  const readyPng = prepared && prepared.key === exportKey ? prepared.png : null;
+  const exportKey = evidence ? cardKey(card) : "";
+  const valid = Boolean(evidence) && !needsPhoto(style);
+  const result = valid && prepared?.key === exportKey && prepared.style === style && prepared.photo === photo
+    ? prepared : null;
+  const readyPng = result?.png;
+  const previewError = result && !readyPng ? "이미지를 만들지 못했어요. 다시 시도해 주세요." : "";
 
-  // The share sheet must open right after the tap, so the image is made ahead of time.
+  // Use the same bytes for the live preview, file download and native share sheet.
   useEffect(() => {
-    if (!canShare || !exportKey) return;
-
+    if (!(editing || canShare) || !exportKey || !valid) return;
     let cancelled = false;
-    createCardPng({ ...card, photo })
-      .then((png) => {
-        if (!cancelled) setPrepared({ key: exportKey, png });
-      })
-      .catch(() => {});
-
+    const timer = window.setTimeout(async () => {
+      const png = await createCardPng({ ...card, photo }, style).catch(() => undefined);
+      if (!cancelled) setPrepared({ key: exportKey, style, photo, png });
+    }, 140);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [canShare, exportKey, card, photo]);
+  }, [editing, canShare, exportKey, valid, style, card, photo]);
+
+  function closeEditor() {
+    if (pending) return;
+    setEditing(false);
+    setStyle(DEFAULT_STYLE);
+    setPrepared(null);
+    setError("");
+  }
 
   async function saveToPhotos() {
     if (!readyPng || pending) return;
@@ -108,36 +122,58 @@ export function CardExport({
   }
 
   async function exportCard() {
-    if (pending || !evidence) return;
+    if (pending || !valid || (editing && !readyPng)) return;
 
     setPending("png");
     setError("");
 
     try {
       const latest = await getMedicineCard(card.id);
-      onCardChange(latest);
-      if (!latest) return;
+      if (!latest) return onCardChange(undefined);
 
-      const savedEvidence = getCardExportEvidence(latest);
-      if (latest.category !== card.category || savedEvidence !== evidence) {
-        setError("분류나 근거가 바뀌었어요. 모약기록 내용을 확인해 주세요.");
+      if (cardKey(latest) !== exportKey) {
+        onCardChange(latest);
+        setError("기록이나 근거가 바뀌었어요. 내용을 다시 확인해 주세요.");
         return;
       }
 
-      const png = await createCardPng({ ...latest, photo });
+      const png = readyPng ?? await createCardPng({ ...latest, photo }, style);
       const current = await getMedicineCard(latest.id);
-      if (!current || current.category !== latest.category || getCardExportEvidence(current) !== savedEvidence) {
+      if (!current || cardKey(current) !== exportKey) {
         onCardChange(current);
-        setError("분류나 근거가 바뀌었어요. 모약기록 내용을 확인해 주세요.");
+        setError("기록이나 근거가 바뀌었어요. 내용을 다시 확인해 주세요.");
         return;
       }
-
       downloadPng(png);
     } catch {
       setError("PNG를 만들지 못했어요. 다시 눌러 주세요.");
     } finally {
       setPending(null);
     }
+  }
+
+  function actions(busy = false) {
+    const waiting = !!pending || busy || !valid || (editing && !readyPng);
+    return (
+      <div className="space-y-3">
+        {(error || previewError) && <p role="alert" className="font-medium text-danger">{error || previewError}</p>}
+        {previewError && <button type="button" className="btn-secondary w-full" onClick={() => setStyle({ ...style })}>다시 시도</button>}
+        {canShare && (
+          <>
+            <button type="button" onClick={() => void saveToPhotos()} disabled={waiting || !readyPng}
+              aria-describedby={blockedMessage ? "card-export-status" : undefined} className="btn-primary w-full">
+              {valid && !result ? "이미지 준비 중…" : "사진으로 저장"}
+            </button>
+            {!editing && <p className="text-muted">공유 창에서 이미지 저장이나 갤러리·사진 앱을 고르면 사진첩에 남아요.</p>}
+          </>
+        )}
+        <button type="button" onClick={() => void exportCard()} disabled={waiting}
+          aria-describedby={blockedMessage ? "card-export-status" : undefined}
+          className={canShare ? "btn-secondary w-full" : "btn-primary w-full"}>
+          {pending === "png" ? "PNG 만드는 중…" : canShare ? "파일로 내려받기" : "PNG 내려받기"}
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -160,39 +196,24 @@ export function CardExport({
         </label>
       )}
       {blockedMessage && <p id="card-export-status">{blockedMessage}</p>}
-      {error && <p role="alert" className="font-medium text-danger">{error}</p>}
-      {canShare ? (
-        <>
-          <button
-            type="button"
-            onClick={() => void saveToPhotos()}
-            disabled={!readyPng || pending !== null}
-            aria-describedby={blockedMessage ? "card-export-status" : undefined}
-            className="btn-primary w-full"
-          >
-            {evidence && !readyPng ? "이미지 준비 중…" : "사진으로 저장"}
-          </button>
-          <p className="text-muted">공유 창에서 이미지 저장이나 갤러리·사진 앱을 고르면 사진첩에 남아요.</p>
-          <button
-            type="button"
-            onClick={() => void exportCard()}
-            disabled={!evidence || pending !== null}
-            className="btn-secondary w-full"
-          >
-            {pending === "png" ? "PNG 만드는 중…" : "파일로 내려받기"}
-          </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          onClick={() => void exportCard()}
-          disabled={!evidence || pending !== null}
-          aria-describedby={blockedMessage ? "card-export-status" : undefined}
-          className="btn-primary w-full"
-        >
-          {pending === "png" ? "PNG 만드는 중…" : "PNG 내려받기"}
+      {evidence && (
+        <button type="button" onClick={() => { setError(""); setEditing(true); }} disabled={!!pending}
+          className="btn-secondary w-full gap-2" aria-haspopup="dialog">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <path d="m10 4 2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM19 1v7m-3-4h6"/>
+          </svg>
+          공유 카드 꾸미기
         </button>
       )}
+      {editing && evidence ? (
+        <CardDesigner style={style} onChange={(next) => { setError(""); setStyle(next); }}
+          onClose={closeEditor} disabled={!!pending} png={readyPng} failed={!!previewError} actions={actions} />
+      ) : actions()}
     </section>
   );
+}
+
+function cardKey(card: SavedCard) {
+  return JSON.stringify([card.id, card.name, card.purpose, card.instructions, card.expiryDate,
+    card.category, card.source, getCardExportEvidence(card)]);
 }

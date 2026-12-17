@@ -1,63 +1,11 @@
 import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
-import type { MedicineCard } from "@/app/cards/card.store";
-
-const WIDTH = 840;
-const PADDING = 44;
-const CONTENT_WIDTH = WIDTH - PADDING * 2;
-const PHOTO_TOP = 104;
-const PHOTO_HEIGHT = 290;
-const FIELD_FONT_SIZE = 28;
-const NOTICE_FONT_SIZE = 25;
-const LABEL_FONT_SIZE = 23;
-const FIELD_LINE_HEIGHT = Math.round((FIELD_FONT_SIZE * 130) / 100);
-const NOTICE_LINE_HEIGHT = Math.round((NOTICE_FONT_SIZE * 140) / 100);
-const LABEL_HEIGHT = Math.round((LABEL_FONT_SIZE * 140) / 100);
-const FIELD_GAP = 22;
-const FONT_FAMILY = '"SUIT Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", system-ui, sans-serif';
-const FIELD_FONT = `${FIELD_FONT_SIZE}px ${FONT_FAMILY}`;
-const LABEL_FONT = `bold ${LABEL_FONT_SIZE}px ${FONT_FAMILY}`;
-const NOTICE_FONT = `600 ${NOTICE_FONT_SIZE}px ${FONT_FAMILY}`;
-const BACKGROUND_COLOR = "#ffffff";
-const TEXT_COLOR = "#212124";
-const MUTED_COLOR = "#646a73";
-const TINT_COLOR = "#fff5f0";
-const LINE_COLOR = "#eaebee";
-const CHIP_COLOR = "#eaebee";
-const PHOTO_BACKGROUND_COLOR = "#f7f8fa";
-const CHIP_VALUES = ["미확인", "모름"];
-
-async function loadFonts(text: string) {
-  try {
-    await Promise.all([
-      document.fonts.load(FIELD_FONT, text),
-      document.fonts.load(LABEL_FONT, text),
-      document.fonts.load(NOTICE_FONT, text),
-    ]);
-  } catch {
-    // 글꼴을 못 불러오면 시스템 글꼴로 그려요.
-  }
-}
-
-function fillRoundRect(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-  fill: string,
-  stroke?: string,
-) {
-  context.beginPath();
-  context.roundRect(x, y, width, height, radius);
-  context.fillStyle = fill;
-  context.fill();
-  if (stroke) {
-    context.strokeStyle = stroke;
-    context.lineWidth = 2;
-    context.stroke();
-  }
-}
+import { getCardExportEvidence } from "@/app/cards/card.types";
+import type { MedicineCard } from "@/app/cards/card.types";
+import {
+  box, drawPaper, drawProduct, drawStrip, palette, CONTENT, FONT, PAD, STRIP_HEIGHT, STRIP_WIDTH, WIDTH,
+} from "@/app/cards/paint-card-frame";
+import { DEFAULT_STYLE, needsPhoto } from "@/app/cards/share-card";
+import type { CardStyle } from "@/app/cards/share-card";
 
 function wrapLines(context: CanvasRenderingContext2D, text: string, width: number) {
   const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
@@ -66,12 +14,23 @@ function wrapLines(context: CanvasRenderingContext2D, text: string, width: numbe
   for (const paragraph of text.split(/\r\n?|\n/)) {
     let line = "";
 
-    for (const { segment } of segmenter.segment(paragraph)) {
-      if (line && context.measureText(line + segment).width > width) {
+    for (const token of paragraph.match(/\S+\s*|\s+/g) ?? []) {
+      if (line && context.measureText(line + token).width > width) {
         lines.push(line);
         line = "";
       }
-      line += segment;
+      if (context.measureText(token).width <= width) {
+        line += token;
+        continue;
+      }
+      // Long words and emoji must also fit without splitting a grapheme.
+      for (const { segment } of segmenter.segment(token)) {
+        if (line && context.measureText(line + segment).width > width) {
+          lines.push(line);
+          line = "";
+        }
+        line += segment;
+      }
     }
 
     lines.push(line);
@@ -89,99 +48,114 @@ function encodePng(canvas: HTMLCanvasElement) {
   });
 }
 
-export async function createCardPng(card: MedicineCard) {
+
+export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAULT_STYLE) {
+  if (!getCardExportEvidence(card) || needsPhoto(style)) throw new Error("Not ready to export");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas is unavailable");
+  const ctx = context;
 
-  const displayFields = getCardDisplayFields(card);
-  const noticeTexts = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
-  await loadFonts(
-    [
-      "모약기록",
-      ...displayFields.flatMap(({ label, value }) => [label, value]),
-      ...noticeTexts,
-    ].join(""),
-  );
+  const colors = palette(style);
+  const strip = style.frame === "strip";
+  const x = strip ? PAD + STRIP_WIDTH + 28 : PAD;
+  const width = WIDTH - PAD - x;
+  const photoTop = 126;
+  const [name, purpose, instructions, ...details] = getCardDisplayFields(card);
+  const notice = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
+  const large = style.large;
+  if (large) notice[0] = notice[0].replace("이며 ", "이며\n");
+  try {
+    await document.fonts.load("600 34px " + FONT, "모약기록");
+  } catch {
+    // System fonts are also used on screen when SUIT is unavailable.
+  }
 
-  context.font = FIELD_FONT;
-  const fields = displayFields.map(({ label, value }) => ({
-    label,
-    lines: wrapLines(context, value, CONTENT_WIDTH),
-    isChip: CHIP_VALUES.includes(value),
+  // Measure all text at its final size before allocating the canvas.
+  function block(text: string, max: number, size: number, weight = 600, leading = 140) {
+    const font = weight + " " + size + "px " + FONT;
+    ctx.font = font;
+    const lines = wrapLines(ctx, text, max);
+    const step = Math.round(size * leading / 100);
+    return {
+      height: step * lines.length,
+      paint(left: number, top: number, color = colors.ink) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        lines.forEach((line, i) => ctx.fillText(line, left, top + i * step + Math.round(step / 2)));
+      },
+    };
+  }
+
+  function value(text: string, max: number, size: number, weight = 600) {
+    const chip = text === "모름" || text === "미확인";
+    const words = block(text, max - (chip ? 32 : 0), size, weight, large ? 155 : 140);
+    const chipWidth = chip ? Math.ceil(ctx.measureText(text).width) + 32 : 0;
+    return {
+      height: words.height,
+      paint(left: number, top: number) {
+        if (chip) box(ctx, left, top, chipWidth, words.height, Math.round(words.height / 2), colors.chip);
+        words.paint(left + (chip ? 16 : 0), top);
+      },
+    };
+  }
+
+  const title = value(name.value, width, large ? 60 : 48, 800);
+  const rows = [purpose, instructions].map(field => ({
+    label: block(field.label, width, large ? 36 : 28),
+    content: value(field.value, width, large ? 48 : 36),
   }));
-
-  context.font = NOTICE_FONT;
-  const notices = noticeTexts.flatMap((notice) =>
-    wrapLines(context, notice, CONTENT_WIDTH - 40),
-  );
-  const noticeHeight = notices.length * NOTICE_LINE_HEIGHT + 40;
-  const fieldsTop = PHOTO_TOP + PHOTO_HEIGHT + 30;
-  const fieldsHeight = fields.reduce(
-    (height, field) => height + LABEL_HEIGHT + field.lines.length * FIELD_LINE_HEIGHT + FIELD_GAP,
-    0,
-  );
-  const noticeTop = fieldsTop + fieldsHeight;
+  const bodyHeight = title.height + rows.reduce((h, row) => h + 24 + row.label.height + row.content.height, 0);
+  const photoHeight = strip ? Math.max(290, STRIP_HEIGHT - bodyHeight - 24) : style.frame === "album" ? 350 : 290;
+  const bodyTop = photoTop + photoHeight + 24;
+  const bodyEnd = Math.max(bodyTop + bodyHeight, strip ? photoTop + STRIP_HEIGHT : 0);
+  const message = style.message.trim() ? block(style.message.trim(), CONTENT - 96, large ? 44 : 34, 700, 150) : null;
+  const messageTop = bodyEnd + 28;
+  const detailsTop = messageTop + (message ? message.height + 64 : 0);
+  const column = Math.floor(CONTENT / 3);
+  const meta = details.map(field => ({
+    label: block(field.label, column - 8, large ? 34 : 26),
+    content: value(field.value, column - 8, large ? 40 : 31, 700),
+  }));
+  const metaHeight = Math.max(...meta.map(row => row.label.height + 6 + row.content.height)) + 44;
+  const warningTop = detailsTop + metaHeight + 26;
+  const warning = block(notice.join("\n"), CONTENT - 48, large ? 36 : 28, 600, 150);
 
   canvas.width = WIDTH;
-  canvas.height = noticeTop + noticeHeight + PADDING;
-
-  context.fillStyle = BACKGROUND_COLOR;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.textBaseline = "top";
-  context.fillStyle = TEXT_COLOR;
-  context.font = `bold 40px ${FONT_FAMILY}`;
-  context.fillText("모약기록", PADDING, 30);
-  context.fillStyle = LINE_COLOR;
-  context.fillRect(PADDING, 84, CONTENT_WIDTH, 3);
-
+  canvas.height = warningTop + warning.height + 48 + PAD;
+  ctx.textBaseline = "middle";
+  await drawPaper(ctx, style, photoTop, photoHeight);
+  if (strip) drawStrip(ctx, style.strip, photoTop);
   const photo = await createImageBitmap(card.photo);
   try {
-    const scale = Math.min(CONTENT_WIDTH / photo.width, PHOTO_HEIGHT / photo.height);
-    const photoWidth = Math.max(1, Math.round(photo.width * scale));
-    const photoHeight = Math.max(1, Math.round(photo.height * scale));
-    const photoLeft = Math.round((WIDTH - photoWidth) / 2);
-    const photoTop = PHOTO_TOP + Math.round((PHOTO_HEIGHT - photoHeight) / 2);
-    fillRoundRect(context, PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16, PHOTO_BACKGROUND_COLOR, LINE_COLOR);
-    context.save();
-    context.beginPath();
-    context.roundRect(PADDING, PHOTO_TOP, CONTENT_WIDTH, PHOTO_HEIGHT, 16);
-    context.clip();
-    context.drawImage(photo, photoLeft, photoTop, photoWidth, photoHeight);
-    context.restore();
+    drawProduct(ctx, photo, style, x, photoTop, width, photoHeight);
   } finally {
     photo.close();
   }
 
-  let y = fieldsTop;
-  for (const { label, lines, isChip } of fields) {
-    context.fillStyle = MUTED_COLOR;
-    context.font = LABEL_FONT;
-    context.fillText(label, PADDING, y);
-    y += LABEL_HEIGHT;
-    context.font = FIELD_FONT;
-    if (isChip) {
-      const chipWidth = Math.ceil(context.measureText(lines[0]).width) + 32;
-      fillRoundRect(context, PADDING, y, chipWidth, FIELD_LINE_HEIGHT, Math.round(FIELD_LINE_HEIGHT / 2), CHIP_COLOR);
-      context.fillStyle = MUTED_COLOR;
-      context.fillText(lines[0], PADDING + 16, y);
-      y += FIELD_LINE_HEIGHT;
-    } else {
-      context.fillStyle = TEXT_COLOR;
-      for (const line of lines) {
-        context.fillText(line, PADDING, y);
-        y += FIELD_LINE_HEIGHT;
-      }
-    }
-    y += FIELD_GAP;
+  title.paint(x, bodyTop);
+  let y = bodyTop + title.height;
+  for (const row of rows) {
+    y += 24;
+    row.label.paint(x, y, colors.muted);
+    y += row.label.height;
+    row.content.paint(x, y);
+    y += row.content.height;
   }
-
-  fillRoundRect(context, PADDING, noticeTop, CONTENT_WIDTH, noticeHeight, 16, TINT_COLOR, LINE_COLOR);
-  context.fillStyle = TEXT_COLOR;
-  context.font = NOTICE_FONT;
-  notices.forEach((line, index) => {
-    context.fillText(line, PADDING + 20, noticeTop + 20 + index * NOTICE_LINE_HEIGHT);
+  if (message) {
+    box(ctx, PAD, messageTop, CONTENT, message.height + 40, 20, colors.surface);
+    ctx.font = "bold 64px Georgia, serif";
+    ctx.fillStyle = colors.ink;
+    ctx.fillText("“", PAD + 20, messageTop + 54);
+    message.paint(PAD + 70, messageTop + 20);
+  }
+  for (const top of [detailsTop, detailsTop + metaHeight]) box(ctx, PAD, top, CONTENT, 2, 0, colors.line);
+  meta.forEach((row, i) => {
+    const left = PAD + i * column;
+    row.label.paint(left, detailsTop + 22, colors.muted);
+    row.content.paint(left, detailsTop + 28 + row.label.height);
   });
-
+  box(ctx, PAD, warningTop, CONTENT, warning.height + 48, 20, colors.tint);
+  warning.paint(PAD + 24, warningTop + 24);
   return encodePng(canvas);
 }
