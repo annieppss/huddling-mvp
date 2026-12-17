@@ -1,41 +1,31 @@
-export const FRAMES = { plain: "심플", album: "사진 배경", strip: "네컷", foil: "컬렉션" };
-export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께" };
-// The picker and PNG use the same 96px crop window on the original artwork.
-export const STICKER_CROPS = {
-  rami: { x: -8, y: -2, size: 160 },
-  chick: { x: -172, y: -138, size: 299 },
-  together: { x: 0, y: 0, size: 96 },
-};
-
-export const EFFECTS = { blur: "블러", dim: "딤", both: "둘 다" };
-export type BackgroundSettings = {
-  position: 0 | 50 | 100;
-  zoom: number;
-  effect: keyof typeof EFFECTS;
-};
-export const DEFAULT_BACKGROUND: BackgroundSettings = { position: 50, zoom: 100, effect: "both" };
-
+export const FRAMES = { plain: "심플", polaroid: "폴라로이드", foil: "컬렉션" };
+export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께", custom: "내 사진" };
+export const SIDES = { front: "앞면", back: "뒷면" };
+export type CardSide = keyof typeof SIDES;
 export type CardStyle = {
   frame: keyof typeof FRAMES;
   sticker: keyof typeof STICKERS;
   large: boolean;
   dark: boolean;
   message: string;
-  photo?: HTMLImageElement;
-  background: BackgroundSettings;
+  photoSize: number;
+  stickerPhoto?: HTMLImageElement;
+  stickerSize: number;
 };
 
 export const DEFAULT_STYLE: CardStyle = {
-  frame: "plain", sticker: "none", large: false, dark: false, message: "", background: DEFAULT_BACKGROUND,
+  frame: "plain", sticker: "none", large: false, dark: false, message: "",
+  photoSize: 100, stickerSize: 100,
 };
 
-export function usesBackground(frame: CardStyle["frame"]) {
-  return frame === "album" || frame === "strip";
-}
-
-export function needsPhoto(style: CardStyle) {
-  return usesBackground(style.frame) && !style.photo;
-}
+// Each character occupies one square in the transparent sprite sheet.
+// These positions are shared by the picker and the downloadable card.
+export const CHARACTERS = {
+  rami: [{ cell: 0, x: 25, y: 0, size: 100 }],
+  chick: [{ cell: 1, x: 25, y: 0, size: 100 }],
+  together: [{ cell: 0, x: 0, y: 0, size: 100 }, { cell: 1, x: 78, y: 26, size: 74 }],
+};
+export const STICKER_SHEET = "/rami-stickers.png";
 
 export async function loadImage(src: string) {
   const image = new Image();
@@ -45,7 +35,7 @@ export async function loadImage(src: string) {
 }
 
 // Keep only a scaled, metadata-free copy in the editor. Never touch the saved product photo.
-export async function prepareAlbumPhoto(file: File) {
+export async function prepareStickerPhoto(file: File) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10_000_000) {
     throw new Error("10MB 이하의 JPEG, PNG, WebP 사진을 골라 주세요.");
   }
@@ -53,7 +43,7 @@ export async function prepareAlbumPhoto(file: File) {
   const source = await createImageBitmap(file);
   try {
     const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1024 / Math.max(source.width, source.height));
+    const scale = Math.min(1, 512 / Math.max(source.width, source.height));
     canvas.width = Math.max(1, Math.round(source.width * scale));
     canvas.height = Math.max(1, Math.round(source.height * scale));
     const context = canvas.getContext("2d");

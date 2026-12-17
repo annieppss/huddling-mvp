@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CardDesigner } from "@/app/cards/[id]/card-designer";
-import { DEFAULT_STYLE, needsPhoto } from "@/app/cards/share-card";
+import { DEFAULT_STYLE, SIDES } from "@/app/cards/share-card";
+import type { CardSide } from "@/app/cards/share-card";
 import { createCardPng } from "@/app/cards/card-png";
 import {
   CLASSIFICATION_EVIDENCE_OPTIONS,
@@ -16,11 +17,15 @@ const BLOCKED_MESSAGES = {
   모름: "분류가 모름인 모약기록은 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
 };
 
-function downloadPng(png: Blob) {
+function filename(side?: CardSide) {
+  return side ? "모약기록-" + SIDES[side] + ".png" : "모약기록.png";
+}
+
+function downloadPng(png: Blob, side?: CardSide) {
   const url = URL.createObjectURL(png);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "모약기록.png";
+  link.download = filename(side);
   document.body.append(link);
   link.click();
   link.remove();
@@ -51,8 +56,9 @@ export function CardExport({
   const [error, setError] = useState("");
   const [style, setStyle] = useState(DEFAULT_STYLE);
   const [editing, setEditing] = useState(false);
+  const [side, setSide] = useState<CardSide>("front");
   const [prepared, setPrepared] = useState<{
-    key: string; style: typeof style; photo: Blob; png?: Blob;
+    key: string; style: typeof style; photo: Blob; editing: boolean; front?: Blob; back?: Blob;
   } | null>(null);
   const canShare = useSyncExternalStore(subscribeToNothing, canShareImageFile, () => false);
   const allowedCategory = isExportableCategory(card.category);
@@ -63,10 +69,14 @@ export function CardExport({
       : evidence ? "" : "분류 근거를 고르면 PNG로 내려받을 수 있어요.";
 
   const exportKey = evidence ? cardKey(card) : "";
-  const valid = Boolean(evidence) && !needsPhoto(style);
-  const result = valid && prepared?.key === exportKey && prepared.style === style && prepared.photo === photo
+  const valid = Boolean(evidence);
+  const result = valid && prepared?.key === exportKey && prepared.style === style && prepared.photo === photo && prepared.editing === editing
     ? prepared : null;
-  const readyPng = result?.png;
+  const readyPng = result?.[editing ? side : "front"];
+  const pair = canShare && editing && result?.front && result.back
+    ? [new File([result.front], filename("front"), { type: "image/png" }),
+       new File([result.back], filename("back"), { type: "image/png" })] : null;
+  const sharePair = pair && navigator.canShare({ files: pair }) ? pair : null;
   const previewError = result && !readyPng ? "이미지를 만들지 못했어요. 다시 시도해 주세요." : "";
 
   // Use the same bytes for the live preview, file download and native share sheet.
@@ -74,8 +84,16 @@ export function CardExport({
     if (!(editing || canShare) || !exportKey || !valid) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
-      const png = await createCardPng({ ...card, photo }, style).catch(() => undefined);
-      if (!cancelled) setPrepared({ key: exportKey, style, photo, png });
+      const source = { ...card, photo };
+      const request = { key: exportKey, style, photo, editing };
+      try {
+        const front = await createCardPng(source, style, editing ? "front" : "single");
+        if (cancelled) return;
+        const back = editing ? await createCardPng(source, style, "back") : undefined;
+        if (!cancelled) setPrepared({ ...request, front, back });
+      } catch {
+        if (!cancelled) setPrepared(request);
+      }
     }, 140);
     return () => {
       cancelled = true;
@@ -86,6 +104,7 @@ export function CardExport({
   function closeEditor() {
     if (pending) return;
     setEditing(false);
+    setSide("front");
     setStyle(DEFAULT_STYLE);
     setPrepared(null);
     setError("");
@@ -95,10 +114,10 @@ export function CardExport({
     if (!readyPng || pending) return;
 
     setError("");
-    const file = new File([readyPng], "모약기록.png", { type: "image/png" });
+    const files = sharePair ?? [new File([readyPng], filename(editing ? side : undefined), { type: "image/png" })];
 
     try {
-      await navigator.share({ files: [file], title: "모약기록" });
+      await navigator.share({ files, title: "모약기록" });
     } catch (shareError) {
       if (shareError instanceof DOMException && shareError.name === "AbortError") return;
       setError("사진으로 저장하지 못했어요. 파일로 내려받기를 눌러 주세요.");
@@ -144,7 +163,7 @@ export function CardExport({
         setError("기록이나 근거가 바뀌었어요. 내용을 다시 확인해 주세요.");
         return;
       }
-      downloadPng(png);
+      downloadPng(png, editing ? side : undefined);
     } catch {
       setError("PNG를 만들지 못했어요. 다시 눌러 주세요.");
     } finally {
@@ -162,7 +181,7 @@ export function CardExport({
           <>
             <button type="button" onClick={() => void saveToPhotos()} disabled={waiting || !readyPng}
               aria-describedby={blockedMessage ? "card-export-status" : undefined} className="btn-primary w-full">
-              {valid && !result ? "이미지 준비 중…" : "사진으로 저장"}
+              {valid && !result ? "이미지 준비 중…" : sharePair ? "두 장 함께 저장" : editing ? SIDES[side] + " 저장" : "사진으로 저장"}
             </button>
             {!editing && <p className="text-muted">공유 창에서 이미지 저장이나 갤러리·사진 앱을 고르면 사진첩에 남아요.</p>}
           </>
@@ -170,7 +189,7 @@ export function CardExport({
         <button type="button" onClick={() => void exportCard()} disabled={waiting}
           aria-describedby={blockedMessage ? "card-export-status" : undefined}
           className={canShare ? "btn-secondary w-full" : "btn-primary w-full"}>
-          {pending === "png" ? "PNG 만드는 중…" : canShare ? "파일로 내려받기" : "PNG 내려받기"}
+          {pending === "png" ? "PNG 만드는 중…" : editing ? SIDES[side] + (canShare ? " PNG" : " PNG 내려받기") : canShare ? "파일로 내려받기" : "PNG 내려받기"}
         </button>
       </div>
     );
@@ -206,7 +225,7 @@ export function CardExport({
         </button>
       )}
       {editing && evidence ? (
-        <CardDesigner style={style} onChange={(next) => { setError(""); setStyle(next); }}
+        <CardDesigner style={style} side={side} onSide={setSide} onChange={(next) => { setError(""); setStyle(next); }}
           onClose={closeEditor} disabled={!!pending} png={readyPng} failed={!!previewError} actions={actions} />
       ) : actions()}
     </section>

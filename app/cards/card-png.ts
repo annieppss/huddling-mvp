@@ -2,10 +2,10 @@ import { getCardDisplayFields, getCardNotice } from "@/app/cards/card-display";
 import { getCardExportEvidence } from "@/app/cards/card.types";
 import type { MedicineCard } from "@/app/cards/card.types";
 import {
-  box, drawPaper, drawProduct, palette, CONTENT, FONT, PAD, WIDTH,
+  box, drawPaper, drawProduct, drawSticker, palette, CONTENT, FONT, PAD, WIDTH,
 } from "@/app/cards/paint-card-frame";
-import { DEFAULT_STYLE, needsPhoto } from "@/app/cards/share-card";
-import type { CardStyle } from "@/app/cards/share-card";
+import { DEFAULT_STYLE } from "@/app/cards/share-card";
+import type { CardSide, CardStyle } from "@/app/cards/share-card";
 
 function wrapLines(context: CanvasRenderingContext2D, text: string, width: number) {
   const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
@@ -48,19 +48,18 @@ function encodePng(canvas: HTMLCanvasElement) {
   });
 }
 
-
-export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAULT_STYLE) {
-  if (!getCardExportEvidence(card) || needsPhoto(style)) throw new Error("Not ready to export");
+// The direct download remains a single page. The editor renders a matched front and back.
+export async function createCardPng(
+  card: MedicineCard, style: CardStyle = DEFAULT_STYLE, side: CardSide | "single" = "single",
+) {
+  if (!getCardExportEvidence(card)) throw new Error("Not ready to export");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas is unavailable");
   const ctx = context;
 
   const colors = palette(style);
-  const strip = style.frame === "strip";
-  const x = PAD;
-  const width = CONTENT;
-  const photoTop = 126;
+  const single = side === "single";
   const [name, purpose, instructions, ...details] = getCardDisplayFields(card);
   const notice = [getCardNotice(card.category), "분류는 작성자가 확인한 내용"];
   const large = style.large;
@@ -100,59 +99,98 @@ export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAU
     };
   }
 
-  const title = value(name.value, width, large ? 60 : 48, 800);
-  const rows = [purpose, instructions].map(field => ({
-    label: block(field.label, width, large ? 36 : 28),
-    content: value(field.value, width, large ? 48 : 36),
-  }));
-  const bodyHeight = title.height + rows.reduce((h, row) => h + 24 + row.label.height + row.content.height, 0);
-  const photoHeight = strip ? 410 : style.frame === "album" ? 350 : 290;
-  const bodyTop = photoTop + photoHeight + 24;
-  const bodyEnd = bodyTop + bodyHeight;
-  const message = style.message.trim() ? block(style.message.trim(), CONTENT - 96, large ? 44 : 34, 700, 150) : null;
-  const messageTop = bodyEnd + 28;
-  const detailsTop = messageTop + (message ? message.height + 64 : 0);
-  const column = Math.floor(CONTENT / 3);
-  const meta = details.map(field => ({
-    label: block(field.label, column - 8, large ? 34 : 26),
-    content: value(field.value, column - 8, large ? 40 : 31, 700),
-  }));
-  const metaHeight = Math.max(...meta.map(row => row.label.height + 6 + row.content.height)) + 44;
-  const warningTop = detailsTop + metaHeight + 26;
-  const warning = block(notice.join("\n"), CONTENT - 48, large ? 36 : 28, 600, 150);
-
-  canvas.width = WIDTH;
-  canvas.height = warningTop + warning.height + 48 + (strip ? 86 : PAD);
-  ctx.textBaseline = "middle";
-  await drawPaper(ctx, style, photoTop, photoHeight);
-  const photo = await createImageBitmap(card.photo);
-  try {
-    drawProduct(ctx, photo, style, x, photoTop, width, photoHeight);
-  } finally {
-    photo.close();
+  function begin(height: number) {
+    canvas.width = WIDTH;
+    canvas.height = height;
+    ctx.textBaseline = "middle";
+    drawPaper(ctx, style, side);
   }
 
-  title.paint(x, bodyTop);
+  async function product(top: number, height: number) {
+    const photo = await createImageBitmap(card.photo);
+    try {
+      drawProduct(ctx, photo, style, top, height);
+    } finally {
+      photo.close();
+    }
+  }
+
+  if (side === "front") {
+    const film = style.frame === "polaroid";
+    const photoTop = film ? PAD : 126;
+    const photoHeight = film ? CONTENT : 638;
+    const captionTop = photoTop + photoHeight;
+    const sticker = style.sticker !== "none";
+    const title = value(name.value, CONTENT - (sticker ? 248 : 0), large ? 80 : 58, 800);
+    const message = style.message.trim()
+      ? block(style.message.trim(), CONTENT, large ? 56 : 36, 600, 145) : null;
+    const captionHeight = Math.max(sticker ? 224 : 168, title.height + 64);
+    const messageTop = captionTop + captionHeight;
+    // Either side can be saved on its own. Keep the source and both notices on each file.
+    const footer = block(notice.join("\n") + "  ·  출처 " + card.source,
+      CONTENT - 48, large ? 34 : 28, 600, 150);
+    const footerTop = messageTop + (message ? message.height + 40 : 0);
+    begin(footerTop + footer.height + 36 + PAD);
+    await product(photoTop, photoHeight);
+    title.paint(PAD, captionTop + Math.round((captionHeight - title.height) / 2));
+    await drawSticker(ctx, style, WIDTH - PAD - 112, captionTop + Math.round(captionHeight / 2));
+    if (message) {
+      box(ctx, PAD, messageTop - 12, CONTENT, 2, 0, colors.line);
+      message.paint(PAD, messageTop + 10);
+    }
+    box(ctx, PAD, footerTop, CONTENT, footer.height + 36, 20, colors.tint);
+    footer.paint(PAD + 24, footerTop + 18);
+    return encodePng(canvas);
+  }
+
+  const title = value(name.value, CONTENT, large ? 78 : single ? 48 : 56, 800);
+  const rows = [purpose, instructions].map(field => ({
+    label: block(field.label, CONTENT, large ? 42 : single ? 28 : 32, 700),
+    content: value(field.value, CONTENT, large ? 66 : single ? 36 : 44, large ? 700 : 600),
+  }));
+  const bodyTop = single ? 440 : 138;
+  const gap = single ? 24 : 36;
+  const detailsTop = bodyTop + title.height + rows.reduce(
+    (height, row) => height + gap + row.label.height + row.content.height, 0,
+  ) + gap;
+
+  // Stack metadata on the back to give long sources a full-width reading line.
+  const column = Math.floor(CONTENT / 3);
+  const labelWidth = large ? 204 : 162;
+  const meta = details.map(field => {
+    const label = block(field.label, single ? column - 8 : labelWidth, large ? 40 : single ? 26 : 32, 600);
+    const content = value(field.value, single ? column - 8 : CONTENT - labelWidth, large ? 50 : single ? 31 : 38, 700);
+    return { label, content, height: Math.max(label.height, content.height) };
+  });
+  const metaHeight = single
+    ? Math.max(...meta.map(row => row.label.height + 6 + row.content.height)) + 44
+    : meta.reduce((total, row) => total + row.height + 16, 32);
+  const warningTop = detailsTop + metaHeight + 30;
+  const warning = block(notice.join("\n"), CONTENT - 48, large ? 40 : single ? 28 : 31, 600, 150);
+  begin(warningTop + warning.height + 48 + PAD);
+  if (single) await product(126, 290);
+
+  title.paint(PAD, bodyTop);
   let y = bodyTop + title.height;
   for (const row of rows) {
-    y += 24;
-    row.label.paint(x, y, colors.muted);
+    y += gap;
+    row.label.paint(PAD, y, colors.muted);
     y += row.label.height;
-    row.content.paint(x, y);
+    row.content.paint(PAD, y);
     y += row.content.height;
   }
-  if (message) {
-    box(ctx, PAD, messageTop, CONTENT, message.height + 40, 20, colors.surface);
-    ctx.font = "bold 64px Georgia, serif";
-    ctx.fillStyle = colors.ink;
-    ctx.fillText("“", PAD + 20, messageTop + 54);
-    message.paint(PAD + 70, messageTop + 20);
-  }
   for (const top of [detailsTop, detailsTop + metaHeight]) box(ctx, PAD, top, CONTENT, 2, 0, colors.line);
+  y = detailsTop + 24;
   meta.forEach((row, i) => {
-    const left = PAD + i * column;
-    row.label.paint(left, detailsTop + 22, colors.muted);
-    row.content.paint(left, detailsTop + 28 + row.label.height);
+    if (single) {
+      const left = PAD + i * column;
+      row.label.paint(left, detailsTop + 22, colors.muted);
+      row.content.paint(left, detailsTop + 28 + row.label.height);
+    } else {
+      row.label.paint(PAD, y + Math.round((row.height - row.label.height) / 2), colors.muted);
+      row.content.paint(PAD + labelWidth, y + Math.round((row.height - row.content.height) / 2));
+      y += row.height + 16;
+    }
   });
   box(ctx, PAD, warningTop, CONTENT, warning.height + 48, 20, colors.tint);
   warning.paint(PAD + 24, warningTop + 24);

@@ -1,10 +1,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  DEFAULT_BACKGROUND, EFFECTS, FRAMES, needsPhoto, prepareAlbumPhoto, STICKERS, STICKER_CROPS, usesBackground,
-} from "@/app/cards/share-card";
-import type { BackgroundSettings, CardStyle } from "@/app/cards/share-card";
+import { CHARACTERS, FRAMES, prepareStickerPhoto, SIDES, STICKERS, STICKER_SHEET } from "@/app/cards/share-card";
+import type { CardSide, CardStyle } from "@/app/cards/share-card";
 import "./card-designer.css";
 
 const tools = ["프레임", "글자 크기", "스티커", "전할 말"];
@@ -15,7 +13,8 @@ function openDesigner(dialog: HTMLDialogElement | null) {
   return () => dialog.close();
 }
 
-function CardPreview({ png, expanded, toggle }: {
+function CardPreview({ png, expanded, toggle, side }: {
+  side: CardSide;
   png?: Blob;
   expanded: boolean;
   toggle: () => void;
@@ -33,7 +32,7 @@ function CardPreview({ png, expanded, toggle }: {
       aria-label={expanded ? "미리보기 줄이기" : "미리보기 확대"} disabled={!png}>
       {/* The ref owns each temporary, local PNG URL until the next preview. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={image} alt="내려받을 모약기록" />
+      <img ref={image} alt={"내려받을 모약기록 " + SIDES[side]} />
       {!png && <span role="status">PNG 만드는 중…</span>}
       <i aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -45,80 +44,43 @@ function CardPreview({ png, expanded, toggle }: {
   );
 }
 
-function Sticker({ name }: { name: keyof typeof STICKERS }) {
+function Sticker({ name, photo }: { name: CardStyle["sticker"]; photo?: HTMLImageElement }) {
   if (name === "none") return (
-    <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true" stroke="currentColor" strokeWidth="2">
+    <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true" stroke="currentColor" strokeWidth="2">
       <circle cx="20" cy="20" r="14" /><path d="M10 30 30 10" />
     </svg>
   );
-  const { x, y, size } = STICKER_CROPS[name];
+  if (name === "custom") return photo
+    ? <Image src={photo.src} unoptimized width={40} height={40} className="size-10 rounded-sm object-contain" alt="" />
+    : <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <rect x="3" y="5" width="24" height="23" rx="4" /><circle cx="11" cy="13" r="2" />
+        <path d="m4 25 6-5 4 3 6-7 7 6M24 2v9m-4-5h9" />
+      </svg>;
   return (
-    <svg width="34" height="34" viewBox="0 0 96 96" className="overflow-hidden rounded-full" aria-hidden="true">
-      <image href="/rami-chick.png" x={x} y={y} width={size} height={size} />
+    <svg width="56" height="40" viewBox="0 0 150 100" aria-hidden="true">
+      {CHARACTERS[name].map(({ cell, x, y, size }) => (
+        <svg key={cell} x={x} y={y} width={size} height={size} viewBox={cell + " 0 1 1"} overflow="hidden">
+          <image href={STICKER_SHEET} width="2" height="1" />
+        </svg>
+      ))}
     </svg>
   );
 }
 
-function focusHeading(node: HTMLHeadingElement | null) {
-  node?.focus();
-}
-
-function BackgroundControls({ settings, onChange, onDone }: {
-  settings: BackgroundSettings;
-  onChange: (next: BackgroundSettings) => void;
-  onDone: (apply: boolean) => void;
-}) {
-  // At exact cover most landscape photos have no vertical overflow to pan.
-  function setPosition(position: BackgroundSettings["position"]) {
-    const zoom = position !== 50 && settings.zoom === 100 ? 110 : settings.zoom;
-    onChange({ ...settings, position, zoom });
-  }
-
-  function setZoom(zoom: number) {
-    onChange({ ...settings, zoom, position: zoom === 100 ? 50 : settings.position });
-  }
-
+function PhotoSize({ label, value, onChange }: { label: string; value: number; onChange: (size: number) => void }) {
   return (
-    <section className="background-controls" aria-label="배경 조절">
-      <div className="flex items-center justify-between">
-        <h3 tabIndex={-1} ref={focusHeading} className="text-xl font-extrabold">배경 조절</h3>
-        <button type="button" className="text-sm font-semibold" onClick={() => onChange(DEFAULT_BACKGROUND)}>초기화</button>
-      </div>
-      <div>
-        <h4>사진 위치</h4>
-        <div className="background-segments" role="group" aria-label="사진 위치">
-          {([0, 50, 100] as const).map((position, index) => (
-            <button key={position} type="button" aria-pressed={position === settings.position}
-              onClick={() => setPosition(position)}>{["위", "가운데", "아래"][index]}</button>
-          ))}
-        </div>
-      </div>
-      <label>
-        <span className="flex justify-between">사진 확대 <span className="font-semibold">{settings.zoom}%</span></span>
-        <input type="range" min={100} max={250} step={5} value={settings.zoom}
-          aria-label="사진 확대" aria-valuetext={settings.zoom + "%"}
-          onChange={event => setZoom(event.currentTarget.valueAsNumber)} />
-      </label>
-      <div>
-        <h4>배경 효과</h4>
-        <div className="background-segments" role="group" aria-label="배경 효과">
-          {(Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]).map(effect => (
-            <button key={effect} type="button" aria-pressed={effect === settings.effect}
-              onClick={() => onChange({ ...settings, effect })}>{EFFECTS[effect]}</button>
-          ))}
-        </div>
-        <p>제품 사진과 글자는 그대로 두고 배경에만 적용해요.</p>
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        <button type="button" className="btn-secondary" onClick={() => onDone(false)}>취소</button>
-        <button type="button" className="btn-primary col-span-2" onClick={() => onDone(true)}>적용</button>
-      </div>
-    </section>
+    <label className="print-scale">
+      <span>{label}</span><span>{value}%</span>
+      <input type="range" aria-label={label} min={40} max={100} step={5} value={value}
+        aria-valuetext={value + "%"} onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+    </label>
   );
 }
 
-export function CardDesigner({ style, onChange, onClose, png, disabled, failed, actions }: {
+export function CardDesigner({ style, side, onSide, onChange, onClose, png, disabled, failed, actions }: {
   style: CardStyle;
+  side: CardSide;
+  onSide: (side: CardSide) => void;
   onChange: (next: CardStyle) => void;
   onClose: () => void;
   png?: Blob;
@@ -131,21 +93,16 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
   const [checking, setChecking] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const [previous, setPrevious] = useState<BackgroundSettings | null>(null);
-  const adjustButton = useRef<HTMLButtonElement>(null);
-  const { frame, dark, large, photo } = style;
-  const missing = needsPhoto(style);
+  const { frame, dark, large, stickerPhoto } = style;
   const busy = checking || disabled;
 
-  function finishAdjustment(apply: boolean) {
-    if (!apply && previous) onChange({ ...style, background: previous });
-    setPrevious(null);
-    requestAnimationFrame(() => adjustButton.current?.focus());
+  function updateFront(changes: Partial<CardStyle>) {
+    onSide("front");
+    onChange({ ...style, ...changes });
   }
 
   function dismiss() {
     if (expanded) setExpanded(false);
-    else if (previous) finishAdjustment(false);
     else if (!busy) onClose();
   }
 
@@ -154,8 +111,8 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
     setPhotoError("");
     setChecking(true);
     try {
-      const next = await prepareAlbumPhoto(file);
-      onChange({ ...style, photo: next, background: DEFAULT_BACKGROUND });
+      const image = await prepareStickerPhoto(file);
+      updateFront({ sticker: "custom", stickerPhoto: image, stickerSize: 100 });
     } catch {
       setPhotoError("사진을 열 수 없어요. 10MB 이하의 JPEG, PNG, WebP 사진을 골라 주세요.");
     } finally {
@@ -163,14 +120,9 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
     }
   }
 
-  function changeFrame(next: keyof typeof FRAMES) {
-    setPhotoError("");
-    onChange({ ...style, frame: next });
-  }
-
   return (
     <dialog ref={openDesigner} aria-labelledby="designer-title" data-dark={dark}
-      data-expanded={expanded} data-adjusting={!!previous} className="card-designer"
+      data-expanded={expanded} data-side={side} data-large={large} className="card-designer"
       onCancel={event => {
         event.preventDefault();
         dismiss();
@@ -194,7 +146,7 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
           </div>
         )}
         <button type="button" className="designer-close" disabled={busy}
-          aria-label={expanded || previous ? "꾸미기로 돌아가기" : "꾸미기 닫기"} onClick={dismiss}>
+          aria-label={expanded ? "꾸미기로 돌아가기" : "꾸미기 닫기"} onClick={dismiss}>
           <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="m6 6 12 12M18 6 6 18" />
           </svg>
@@ -202,61 +154,32 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
       </header>
       <div className="designer-body">
         <section className="print-stage" aria-label="카드 미리보기">
-          {missing ? (
-            <button type="button" disabled={busy} onClick={() => input.current?.click()} className="photo-invite">
-              <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="5" y="9" width="31" height="29" rx="5"/><path d="m5 31 11-11 8 8 4-4 8 8"/><circle cx="34" cy="11" r="9" fill="var(--paper)"/><path d="M30 11h8m-4-4v8"/>
-              </svg>
-              {checking ? "사진을 준비하고 있어요" : "내 사진 불러오기"}
-            </button>
-          ) : failed ? <p role="alert">미리보기를 만들지 못했어요.</p>
-            : <CardPreview png={png} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
+          {!expanded && <div className="print-faces" role="group" aria-label="카드 앞뒷면">
+            {(["front", "back"] as const).map(face =>
+              <button type="button" key={face} aria-pressed={side === face}
+                disabled={busy} onClick={() => onSide(face)}>{SIDES[face]}</button>
+            )}
+          </div>}
+          {failed ? <p role="alert">미리보기를 만들지 못했어요.</p>
+            : <CardPreview key={side} side={side} png={png} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
         </section>
-        {!expanded && previous && (
-          <BackgroundControls settings={style.background} onChange={background => onChange({ ...style, background })}
-            onDone={finishAdjustment} />
-        )}
-        {!expanded && !previous && <div className="designer-options">
+        {!expanded && <div className="designer-options">
           <div className="designer-tools" role="group" aria-label="꾸미기 항목">
             {tools.map((label, index) =>
-              <button type="button" key={label} aria-pressed={tool === index} onClick={() => setTool(index)}>{label}</button>
+              <button type="button" key={label} aria-pressed={tool === index} disabled={busy} onClick={() => { setTool(index); if (index !== 1) onSide("front"); }}>{label}</button>
             )}
           </div>
           <fieldset disabled={busy} className="designer-fields">
             <div className="designer-group" data-active={tool === 0}>
               <h3>프레임</h3>
-              <div className="designer-choices" role="group" aria-label="프레임">
+              <div className="designer-choices print-frames" role="group" aria-label="프레임">
                 {(Object.keys(FRAMES) as (keyof typeof FRAMES)[]).map(name => (
-                  <button type="button" key={name} aria-pressed={name === frame} onClick={() => changeFrame(name)}>
+                  <button type="button" key={name} aria-pressed={name === frame} onClick={() => updateFront({ frame: name })}>
                     <i className={"sample-frame sample-" + name} aria-hidden="true" />{FRAMES[name]}
                   </button>
                 ))}
               </div>
-              {usesBackground(frame) && <div className="designer-photos">
-                <input hidden ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  void attach(file);
-                }} />
-                {photo && (
-                  <div className="photo-slots">
-                    <button type="button" onClick={() => input.current?.click()}>
-                      <Image src={photo.src} width={56} height={56} unoptimized alt="" />
-                      배경 사진 바꾸기
-                    </button>
-                    <button ref={adjustButton} type="button" className="adjust-shot"
-                      onClick={() => setPrevious(style.background)}>배경 조절</button>
-                    <button type="button" aria-label="배경 사진 제거" className="remove-shot"
-                      onClick={() => {
-                        setPhotoError("");
-                        onChange({ ...style, photo: undefined, background: DEFAULT_BACKGROUND });
-                      }}><span aria-hidden="true">×</span></button>
-                  </div>
-                )}
-                <p>{photo ? "글자가 잘 보이도록 배경에만 효과를 적용했어요."
-                  : frame === "strip" ? "내 사진 한 장에 네컷 필름 테두리를 더해요." : "내 사진 한 장으로 카드 배경을 꾸며 보세요."}</p>
-                {photoError && <p role="alert" className="text-danger">{photoError}</p>}
-              </div>}
+              <PhotoSize label="제품 사진 크기" value={style.photoSize} onChange={photoSize => updateFront({ photoSize })} />
             </div>
             <div className="designer-group" data-active={tool === 1}>
               <h3>글자 크기</h3>
@@ -271,14 +194,37 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
             </div>
             <div className="designer-group" data-active={tool === 2}>
               <h3>스티커</h3>
-              <div className="designer-choices" role="group" aria-label="스티커">
+              <div className="designer-choices print-stickers" role="group" aria-label="스티커">
                 {(Object.keys(STICKERS) as (keyof typeof STICKERS)[]).map(name => (
                   <button type="button" key={name} aria-pressed={style.sticker === name} aria-label={STICKERS[name]}
-                    onClick={() => onChange({ ...style, sticker: name })}>
-                    <Sticker name={name} />{STICKERS[name]}
+                    onClick={() => {
+                      setPhotoError("");
+                      if (name === "custom" && !stickerPhoto) input.current?.click();
+                      else updateFront({ sticker: name });
+                    }}>
+                    <Sticker name={name} photo={stickerPhoto} />{STICKERS[name]}
                   </button>
                 ))}
               </div>
+              <input ref={input} hidden type="file" aria-label="사진 스티커 추가" accept="image/jpeg,image/png,image/webp"
+                onChange={event => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  void attach(file);
+                }} />
+              {style.sticker === "custom" && stickerPhoto && (
+                <div className="sticker-options">
+                  <PhotoSize label="사진 스티커 크기" value={style.stickerSize}
+                    onChange={stickerSize => updateFront({ stickerSize })} />
+                  <button type="button" onClick={() => input.current?.click()}>교체</button>
+                  <button type="button" onClick={() => {
+                    setPhotoError("");
+                    updateFront({ sticker: "none", stickerPhoto: undefined, stickerSize: 100 });
+                  }}>삭제</button>
+                </div>
+              )}
+              {checking && <p role="status">사진 스티커를 준비하고 있어요.</p>}
+              {photoError && <p role="alert" className="text-danger">{photoError}</p>}
             </div>
             <div className="designer-group" data-active={tool === 3}>
               <div className="flex items-center justify-between">
@@ -287,13 +233,13 @@ export function CardDesigner({ style, onChange, onClose, png, disabled, failed, 
               </div>
               <textarea id="share-message" rows={2} value={style.message} maxLength={60}
                 placeholder="선물에 담을 한마디를 적어 주세요"
-                onChange={event => onChange({ ...style, message: event.currentTarget.value })} />
+                onChange={event => updateFront({ message: event.currentTarget.value })} />
             </div>
           </fieldset>
         </div>}
       </div>
-      {!expanded && !previous && <footer>
-        <p>배경 사진과 전할 말은 이 이미지에만 들어가요.</p>
+      {!expanded && <footer>
+        <p>앞면은 제품 사진과 이름, 뒷면은 용도와 쓰는 법을 담아요.</p>
         {actions(checking)}
       </footer>}
     </dialog>
