@@ -3,7 +3,7 @@ import Link from "next/link";
 export function CabinetBackLink() {
   return (
     <Link
-      href="/"
+      href="/cards"
       prefetch={false}
       className="inline-flex min-h-11 w-24 items-center gap-2 rounded-sm font-semibold text-foreground"
     >

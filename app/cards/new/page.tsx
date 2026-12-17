@@ -5,7 +5,7 @@ export default function NewCardPage() {
   return (
     <main className="app-screen">
       <CabinetBackLink />
-      <h1 className="text-2xl font-bold">뭐약기록</h1>
+      <h1 className="text-2xl font-bold">모약기록</h1>
       <CardForm />
     </main>
   );

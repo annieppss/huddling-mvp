@@ -101,6 +101,59 @@ body {
   }
 }
 
+.app-screen:has(> .record-fab) {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.record-fab {
+  position: fixed;
+  z-index: 10;
+  right: max(20px, calc((100% - var(--container-xl)) / 2 + 20px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 88px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px #2121240f, 0 4px 12px #21212426;
+  transition: width 200ms ease-out, height 200ms ease-out, background-color 150ms ease;
+}
+
+.record-fab svg {
+  width: 16px;
+  height: 16px;
+  transition: width 200ms ease-out, height 200ms ease-out;
+}
+
+.record-fab span {
+  margin-left: 4px;
+  max-width: 36px;
+  overflow: hidden;
+  transition: max-width 200ms ease-out, margin 200ms ease-out, opacity 120ms ease;
+}
+
+.record-fab[data-compact="true"] {
+  width: 56px;
+  height: 56px;
+}
+
+.record-fab[data-compact="true"] svg {
+  width: 24px;
+  height: 24px;
+}
+
+.record-fab[data-compact="true"] span {
+  margin-left: 0;
+  max-width: 0;
+  opacity: 0;
+}
+
+body:has(.record-fab) .save-notice {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
 .sheet[open] {
   animation: sheet-up 250ms ease-out;
 }
@@ -118,6 +171,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .record-fab, .record-fab svg, .record-fab span {
+    transition: none;
+  }
+
   .sheet[open] {
     animation: none;
   }

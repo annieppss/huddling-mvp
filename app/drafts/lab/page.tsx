@@ -5,7 +5,7 @@ import { RecordPreview } from "@/app/drafts/lab/record-preview";
 import "@/app/drafts/lab/lab.css";
 
 export const metadata: Metadata = {
-  title: "디자인 미리보기 03 | 이게뭐약?",
+  title: "디자인 미리보기 03 | 이게모약?",
   robots: { index: false, follow: false },
 };
 

@@ -10,15 +10,15 @@ import {
 import type { SavedCard } from "@/app/cards/card.store";
 
 const BLOCKED_MESSAGES = {
-  처방약: "처방약 뭐약기록은 PNG로 내려받을 수 없어요.",
-  모름: "분류가 모름인 뭐약기록은 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
+  처방약: "처방약 모약기록은 PNG로 내려받을 수 없어요.",
+  모름: "분류가 모름인 모약기록은 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
 };
 
 function downloadPng(png: Blob) {
   const url = URL.createObjectURL(png);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "뭐약기록.png";
+  link.download = "모약기록.png";
   document.body.append(link);
   link.click();
   link.remove();
@@ -33,7 +33,7 @@ function subscribeToNothing() {
 function canShareImageFile(): boolean {
   if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
   if (!window.matchMedia("(pointer: coarse)").matches) return false;
-  return navigator.canShare({ files: [new File([""], "뭐약기록.png", { type: "image/png" })] });
+  return navigator.canShare({ files: [new File([""], "모약기록.png", { type: "image/png" })] });
 }
 
 export function CardExport({
@@ -81,10 +81,10 @@ export function CardExport({
     if (!readyPng || pending) return;
 
     setError("");
-    const file = new File([readyPng], "뭐약기록.png", { type: "image/png" });
+    const file = new File([readyPng], "모약기록.png", { type: "image/png" });
 
     try {
-      await navigator.share({ files: [file], title: "뭐약기록" });
+      await navigator.share({ files: [file], title: "모약기록" });
     } catch (shareError) {
       if (shareError instanceof DOMException && shareError.name === "AbortError") return;
       setError("사진으로 저장하지 못했어요. 파일로 내려받기를 눌러 주세요.");
@@ -120,7 +120,7 @@ export function CardExport({
 
       const savedEvidence = getCardExportEvidence(latest);
       if (latest.category !== card.category || savedEvidence !== evidence) {
-        setError("분류나 근거가 바뀌었어요. 뭐약기록 내용을 확인해 주세요.");
+        setError("분류나 근거가 바뀌었어요. 모약기록 내용을 확인해 주세요.");
         return;
       }
 
@@ -128,7 +128,7 @@ export function CardExport({
       const current = await getMedicineCard(latest.id);
       if (!current || current.category !== latest.category || getCardExportEvidence(current) !== savedEvidence) {
         onCardChange(current);
-        setError("분류나 근거가 바뀌었어요. 뭐약기록 내용을 확인해 주세요.");
+        setError("분류나 근거가 바뀌었어요. 모약기록 내용을 확인해 주세요.");
         return;
       }
 
@@ -142,7 +142,7 @@ export function CardExport({
 
   return (
     <section aria-labelledby="card-export-heading" className="panel space-y-4 break-keep">
-      <h2 id="card-export-heading" className="text-xl font-bold">뭐약기록 이미지</h2>
+      <h2 id="card-export-heading" className="text-xl font-bold">모약기록 이미지</h2>
       {allowedCategory && (
         <label className="block font-medium">
           분류 근거

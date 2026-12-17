@@ -23,7 +23,7 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
   return (
     <SaveContext.Provider value={setNotice}>
       {children}
-      <div role="status" aria-atomic="true" className="pointer-events-none fixed inset-x-0 bottom-6 z-20 mx-auto w-full max-w-xl px-5">
+      <div role="status" aria-atomic="true" className="save-notice pointer-events-none fixed inset-x-0 bottom-6 z-20 mx-auto w-full max-w-xl px-5">
         {notice && (
           <p className="flex min-h-12 items-center justify-center rounded-xl bg-foreground px-4 font-semibold text-background">
             {notice.text}

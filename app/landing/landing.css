@@ -1,0 +1,83 @@
+/* The landing scales the app's title and body sizes for wide layouts. */
+.landing-title {
+  font-size: calc(2 * var(--text-base));
+  line-height: var(--text-2xl--line-height);
+  letter-spacing: -1px;
+}
+
+.landing-heading {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  letter-spacing: -1px;
+}
+
+@media (min-width: 768px) {
+  .landing-title {
+    font-size: calc(2 * var(--text-2xl));
+    letter-spacing: -2px;
+  }
+
+  .landing-heading {
+    font-size: calc(2 * var(--text-base));
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing-title {
+    font-size: calc(3 * var(--text-xl));
+  }
+}
+
+/* Window onto the first two thirds of a phone. Screens are example captures only. */
+.landing-phone {
+  width: 78%;
+  border-width: 7px 7px 0;
+  border-radius: 40px 40px 0 0;
+  box-shadow: 0 0 0 2px var(--color-line);
+}
+
+.landing-tap {
+  opacity: 0;
+  animation-name: landing-press;
+}
+
+.landing-tap[data-target="start"] { left: 16%; top: 44%; }
+.landing-tap[data-target="find"] { left: 26%; top: 32%; }
+.landing-tap[data-target="evidence"] { left: 76%; top: 52%; }
+
+.landing-frame:first-child { animation-name: landing-before; }
+.landing-frame:nth-child(2) { animation-name: landing-during; }
+.landing-frame:nth-child(3) { animation-name: landing-after; }
+
+/* Six percent of the five-second loop is 300 ms. The last frame is the static fallback. */
+.landing-phone[data-static="false"] :is(.landing-frame, .landing-tap) {
+  animation-duration: 5000ms;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  animation-timing-function: ease-in-out;
+}
+
+.landing-phone[data-playing="true"] :is(.landing-frame, .landing-tap) {
+  animation-play-state: running;
+}
+
+.landing-phone[data-static="true"] :is(.landing-frame, .landing-tap) {
+  animation: none;
+}
+
+@keyframes landing-press {
+  0%, 10%, 24%, 100% { opacity: 0; transform: scale(130%); }
+  16%, 18% { opacity: 1; transform: scale(80%); }
+}
+@keyframes landing-before {
+  0%, 26%, 100% { opacity: 1; }
+  32%, 88% { opacity: 0; }
+}
+@keyframes landing-during {
+  0%, 20%, 63%, 100% { opacity: 0; }
+  26%, 57% { opacity: 1; }
+}
+@keyframes landing-after {
+  0%, 51%, 100% { opacity: 0; }
+  57%, 94% { opacity: 1; }
+}

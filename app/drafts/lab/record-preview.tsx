@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { MedicineCardFields } from "@/app/cards/card.types";
 import { getCardNotice } from "@/app/cards/card-display";
+import { RecordIcon } from "@/app/cards/record-icon";
 import { RecordEditor } from "@/app/drafts/lab/record-editor";
 import cream from "@/app/drafts/lab/cream.svg";
 import ointment from "@/app/drafts/lab/ointment.png";
@@ -158,10 +159,11 @@ export function RecordPreview({ localNames }: { localNames: string[] }) {
                     <path d="M8 14h10v4a5 5 0 0 1-10 0Z" className="fill-background" />
                   </g>
                 </svg>
-                이게뭐약?
+                이게모약?
               </h2>
-              <button className="btn-primary mw-primary min-w-24" onClick={() => navigate(null, emptySample)}>
-                뭐약기록
+              <button className="btn-primary mw-primary min-w-24 gap-2" onClick={() => navigate(null, emptySample)}>
+                <RecordIcon />
+                기록
               </button>
             </>
           ) : (
@@ -172,7 +174,7 @@ export function RecordPreview({ localNames }: { localNames: string[] }) {
                 </svg>
                 뒤로 가기
               </button>
-              <span className="font-semibold">{draft ? record ? "기록 수정" : "새 뭐약기록" : "뭐약기록 상세"}</span>
+              <span className="font-semibold">{draft ? record ? "기록 수정" : "새 모약기록" : "모약기록 상세"}</span>
             </>
           )}
         </header>
@@ -191,7 +193,7 @@ export function RecordPreview({ localNames }: { localNames: string[] }) {
           <>
             <div className="flex items-center gap-2">
               <h3 className="font-bold">내 약장</h3>
-              <span className="text-muted">{records.length}개</span>
+              <span className="text-muted">({records.length}개)</span>
             </div>
             <ul className="grid grid-cols-2 gap-4" data-photo-view={photoView}>
               {records.map((item, index) => (

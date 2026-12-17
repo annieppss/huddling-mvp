@@ -128,7 +128,7 @@ export function CardForm() {
     }
 
     startTransition(() => {
-      router.replace("/");
+      router.replace("/cards");
       notify({ text: "내 약장에 저장했어요." });
     });
   }
