@@ -158,6 +158,22 @@ body:has(.record-fab) .save-notice {
   animation: sheet-up 250ms ease-out;
 }
 
+.expiry-sheet::backdrop {
+  background: rgb(0 0 0 / var(--expiry-dim, 0.4));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .expiry-sheet button:enabled:active {
+    scale: 0.97;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expiry-sheet button {
+    transition: none;
+  }
+}
+
 @keyframes sheet-up {
   from {
     opacity: 0;
@@ -181,7 +197,7 @@ body:has(.record-fab) .save-notice {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .sheet {
+  .sheet, .expiry-sheet {
     background-color: var(--color-surface);
     backdrop-filter: none;
   }

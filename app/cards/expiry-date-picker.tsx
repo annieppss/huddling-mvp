@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { useExpirySheet } from "@/app/cards/use-expiry-sheet";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const MIN_YEAR = 2000;
@@ -71,7 +73,7 @@ export function ExpiryDatePicker({
   onChange?: (value: string) => void;
   disabled: boolean;
 }) {
-  const sheetRef = useRef<HTMLDialogElement>(null);
+  const { sheetRef, open, close, apply, style, handle } = useExpirySheet();
   const gridRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [localValue, setValue] = useState(defaultValue ?? "");
@@ -84,11 +86,12 @@ export function ExpiryDatePicker({
   const [viewMonth, setViewMonth] = useState(0);
   const pendingFocus = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pendingFocus.current || !focusDate) return;
     pendingFocus.current = false;
+    open();
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${toIso(focusDate)}"]`)?.focus();
-  }, [focusDate, viewYear, viewMonth]);
+  });
 
   function openSheet() {
     if (disabled) return;
@@ -105,17 +108,11 @@ export function ExpiryDatePicker({
     setViewMonth(start.month);
     setView("days");
     pendingFocus.current = true;
-    sheetRef.current?.showModal();
-  }
-
-  function closeSheet() {
-    sheetRef.current?.close();
   }
 
   function applyDraft() {
     if (!draft) return;
-    (onChange ?? setValue)(toIso(draft));
-    closeSheet();
+    apply(() => (onChange ?? setValue)(toIso(draft)));
   }
 
   function moveMonth(step: number) {
@@ -128,6 +125,7 @@ export function ExpiryDatePicker({
   }
 
   function chooseMonth(month: number) {
+    pendingFocus.current = true;
     setViewMonth(month);
     setFocusDate({ year: viewYear, month, day: Math.min(focusDate?.day ?? 1, daysInMonth(viewYear, month)) });
     setView("days");
@@ -173,19 +171,24 @@ export function ExpiryDatePicker({
         </svg>
       </button>
 
-      <dialog
+      <motion.dialog
         ref={sheetRef}
+        style={style}
         aria-labelledby={titleId}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeSheet();
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
         }}
-        className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-black/40"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+        className="expiry-sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl bg-background p-0 text-foreground"
       >
         <div className="px-[6px] pb-6 pt-2 sm:px-5">
-          <div className="flex items-center justify-between px-3">
+          <div className="relative flex items-center justify-between px-3">
             <button
               type="button"
-              onClick={closeSheet}
+              onClick={close}
               aria-label="닫기"
               className="flex size-12 items-center justify-center rounded-full bg-foreground/10 text-foreground transition-colors hover:bg-foreground/20"
             >
@@ -193,6 +196,14 @@ export function ExpiryDatePicker({
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
             </button>
+            <div
+              {...handle}
+              data-testid="expiry-grip"
+              aria-hidden="true"
+              className="absolute left-1/2 grid h-12 w-32 -translate-x-1/2 cursor-grab touch-none place-items-center select-none active:cursor-grabbing"
+            >
+              <span className="h-[5px] w-10 rounded-full bg-line/50" />
+            </div>
             <button
               type="button"
               onClick={applyDraft}
@@ -325,7 +336,7 @@ export function ExpiryDatePicker({
             </div>
           )}
         </div>
-      </dialog>
+      </motion.dialog>
     </>
   );
 }

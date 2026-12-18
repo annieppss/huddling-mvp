@@ -9,7 +9,8 @@
     "lint": "eslint",
     "prebuild": "node scripts/build-scanner.mjs",
     "predev": "node scripts/build-scanner.mjs",
-    "test:scan": "node --experimental-strip-types --test tests/parse-label.test.mjs"
+    "test:scan": "node --experimental-strip-types --test tests/parse-label.test.mjs",
+    "test:calendar": "npm run build && playwright test tests/expiry-sheet.spec.ts"
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "0.4.2",
@@ -24,6 +25,7 @@
     "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
