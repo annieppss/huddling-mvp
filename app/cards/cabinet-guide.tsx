@@ -100,6 +100,11 @@ export function CabinetGuide(props: GuideProps) {
         if (!first && dx > 0) previous();
       }}
     >
+      <button type="button" className="guide-close" aria-label="안내 닫기" onClick={close}>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5 5 14 14m0-14L5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
       <div className="guide-body">
         {props.step === 1 ? (
           <>
@@ -144,12 +149,6 @@ export function CabinetGuide(props: GuideProps) {
         )}
       </div>
       <footer className="guide-footer">
-        <button type="button" aria-label="안내 닫기" onClick={close}>
-          닫기
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
         <div className="guide-pages" role="group" aria-label={`총 2단계 중 ${props.step}단계`}>
           <button type="button" aria-label="1단계 기록" aria-current={first} disabled={first} onClick={previous} />
           <button type="button" aria-label="2단계 사진 선택" aria-current={!first} disabled={!first} onClick={next} />

@@ -31,6 +31,7 @@ body:has(.cabinet-guide[open], .example-detail[open]) {
 
 /* Keep the context behind the tour, without a second copy of the controls. */
 .app-screen:has(.cabinet-guide[open]) > :is(.empty-cabinet, .example-button, .record-fab),
+.app-screen:has(.cabinet-guide[open]) > header > button[aria-haspopup="dialog"],
 form:has(.cabinet-guide[open]) #card-photo {
   visibility: hidden;
 }
@@ -79,6 +80,16 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
 .cabinet-guide button:focus-visible {
   outline: 2px solid white;
   outline-offset: 4px;
+}
+
+.guide-close {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right), calc((100% - 536px) / 2));
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 50%;
 }
 
 .guide-body {
@@ -214,9 +225,8 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
   border-radius: 8px;
 }
 
-.guide-footer > button:first-child { justify-self: start; }
 .guide-footer > button:last-child { justify-self: end; }
-.guide-pages { display: flex; }
+.guide-pages { display: flex; grid-column: 2; }
 
 .guide-pages button {
   justify-content: center;
@@ -257,7 +267,7 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
 }
 
 @media (max-height: 500px) {
-  .guide-body, .cabinet-guide[data-step="2"] .guide-body { padding-top: 20px; }
+  .guide-body, .cabinet-guide[data-step="2"] .guide-body { padding-top: max(72px, calc(env(safe-area-inset-top) + 52px)); }
   .guide-mascot { display: none; }
   .guide-body .example-button { min-height: 72px; padding-block: 6px; }
   .guide-body .example-thumb { height: 52px; }
