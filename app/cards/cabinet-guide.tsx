@@ -116,7 +116,7 @@ export function CabinetGuide(props: GuideProps) {
           </>
         ) : (
           <>
-            <button type="button" className="guide-target guide-photo" aria-label="사진 선택" onClick={(event) => {
+            <button type="button" className="guide-target guide-photo" aria-label="사진첩에서 선택" onClick={(event) => {
               event.currentTarget.closest("dialog")?.close();
               close();
               props.onPhoto();
@@ -125,14 +125,14 @@ export function CabinetGuide(props: GuideProps) {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <rect x="3" y="4" width="18" height="16" rx="4" /><circle cx="9" cy="10" r="2" /><path d="m6 19 6-6 3 3 3-3 3 3" />
                 </svg>
-                사진 선택
+                사진첩에서 선택
               </span>
-              <span className="truncate text-muted">선택한 사진 없음</span>
+              <span className="truncate text-muted">최대 3장</span>
               <GuideArrow first={false} />
             </button>
             <div className="guide-copy">
               <h2 tabIndex={-1} id="guide-heading">여기서 <b>약 사진</b>을 골라요</h2>
-              <p id="guide-description">앞뒷면을 함께 고르거나 한 장만 올려도 돼요.</p>
+              <p id="guide-description">앞면, 뒷면, 설명서를 한 번에 최대 3장까지 골라요.</p>
             </div>
             <button type="button" className="guide-practice" onClick={() => {
               close();

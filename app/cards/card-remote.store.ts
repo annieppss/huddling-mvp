@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isExportableCategory } from "@/app/cards/card.types";
+import { cardPhotos, isExportableCategory } from "@/app/cards/card.types";
 import type {
   CardWithPhotos,
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
+  PhotoEdit,
+  PhotoSource,
   SavedCard,
 } from "@/app/cards/card.types";
 import { getAuthenticatedClient } from "@/app/cards/supabase.client";
@@ -30,33 +32,38 @@ interface CardRow {
   created_at: string;
 }
 
-// Photo paths are immutable. Legacy rows point at a single object, while pairs use
-// sibling /front and /back objects inside the same private, owner-scoped folder.
-function backPath(front: string) {
-  return front.endsWith("/front") ? front.slice(0, -5) + "back" : undefined;
+// The row always references a real front image. Keep the existing single and
+// pair paths readable. A /front-3 path denotes two additional private siblings.
+function photoPaths(front: string) {
+  if (!/\/front(?:-3)?$/.test(front)) return [front];
+  const prefix = front.slice(0, front.lastIndexOf("/"));
+  return [front, prefix + "/back", ...(front.endsWith("/front-3") ? [prefix + "/extra"] : [])];
 }
 
 async function removePhotos(client: SupabaseClient, front: string) {
-  const back = backPath(front);
-  const paths = back ? [front, back] : [front];
+  const paths = photoPaths(front);
   for (const path of paths) photoCache.delete(path);
   await client.storage.from(BUCKET).remove(paths);
 }
 
-async function uploadPhotos(client: SupabaseClient, path: string, photo: Blob | string, back?: Blob) {
+async function uploadPhotos(client: SupabaseClient, path: string, sources: PhotoSource[]) {
+  if (sources.length < 1 || sources.length > 3) throw new Error("Invalid photo count");
   const storage = client.storage.from(BUCKET);
-  const front = back ? path + "/front" : path;
-  const first = typeof photo === "string"
-    ? await storage.copy(photo, front)
-    : await storage.upload(front, photo, { contentType: photo.type, upsert: false });
-  if (first.error) throw first.error;
-
-  if (back) {
-    const second = await storage.upload(path + "/back", back, { contentType: back.type, upsert: false });
-    if (second.error) {
-      await storage.remove([front]);
-      throw second.error;
+  const front = path + (sources.length === 3 ? "/front-3" : sources.length === 2 ? "/front" : "");
+  const paths = photoPaths(front);
+  const uploaded: string[] = [];
+  try {
+    for (const [index, source] of sources.entries()) {
+      const target = paths[index];
+      const { error } = typeof source === "string"
+        ? await storage.copy(source, target)
+        : await storage.upload(target, source, { contentType: source.type, upsert: false });
+      if (error) throw error;
+      uploaded.push(target);
     }
+  } catch (cause) {
+    if (uploaded.length) await storage.remove(uploaded);
+    throw cause;
   }
   return front;
 }
@@ -87,10 +94,12 @@ export async function downloadPhoto(path: string, retry: boolean) {
 }
 
 function toCard(row: CardRow): SavedCard {
+  const [photo, backPhoto, extraPhoto] = photoPaths(row.photo_path);
   return {
     id: row.id,
-    photo: row.photo_path,
-    backPhoto: backPath(row.photo_path),
+    photo,
+    backPhoto,
+    extraPhoto,
     name: row.name,
     purpose: row.purpose,
     instructions: row.instructions,
@@ -113,7 +122,7 @@ async function fetchRow(client: SupabaseClient, id: string) {
 
 export async function addMedicineCard(card: CardWithPhotos) {
   const { client, userId } = await getAuthenticatedClient();
-  const photoPath = await uploadPhotos(client, userId + "/" + card.id, card.photo, card.backPhoto);
+  const photoPath = await uploadPhotos(client, userId + "/" + card.id, cardPhotos(card));
 
   const { error, status } = await client.from(TABLE).insert({
     id: card.id,
@@ -124,7 +133,7 @@ export async function addMedicineCard(card: CardWithPhotos) {
   });
 
   if (error) {
-    // A lost response can follow a committed insert. Never delete a live pair.
+    // A lost response can follow a committed insert. Never delete live files.
     const latest = status === 0 ? await fetchRow(client, card.id) : undefined;
     if (latest?.photo_path !== photoPath) {
       await removePhotos(client, photoPath);
@@ -157,17 +166,20 @@ export async function getMedicineCard(id: string): Promise<SavedCard | undefined
 export async function updateMedicineCard(
   id: string,
   fields: MedicineCardFields,
-  backPhoto?: Blob | null,
+  edit?: PhotoEdit,
 ): Promise<SavedCard | undefined> {
   const { client, userId } = await getAuthenticatedClient();
   const existing = await fetchRow(client, id);
   if (!existing) return undefined;
 
-  // Publish both files with one conditional row update. A cancelled edit or a
-  // failed upload must not replace any part of the currently saved pair.
-  const next = backPhoto === undefined ? undefined : await uploadPhotos(
-    client, userId + "/" + id + "-" + crypto.randomUUID(), existing.photo_path, backPhoto ?? undefined,
-  );
+  // Publish all files with one conditional row update. A cancelled edit or a
+  // failed upload must not replace any part of the currently saved photos.
+  if (edit && (edit.original !== existing.photo_path || edit.photos.some(
+    source => typeof source === "string" && !photoPaths(existing.photo_path).includes(source),
+  ))) throw new Error("The record changed while editing");
+  const next = edit ? await uploadPhotos(
+    client, userId + "/" + id + "-" + crypto.randomUUID(), edit.photos,
+  ) : undefined;
 
   // Changing the category invalidates the evidence that was chosen for the old one.
   const keepEvidence = existing.category === fields.category;

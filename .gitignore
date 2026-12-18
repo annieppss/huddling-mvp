@@ -42,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Bundled locally from the pinned OCR dependencies
+/public/ocr-runtime/

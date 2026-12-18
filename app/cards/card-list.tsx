@@ -62,7 +62,7 @@ export function CardList() {
       ...current,
       cards: current.cards.flatMap(card => {
         if (card.id !== id) return [card];
-        return next ? [{ ...next, photo: card.photo }] : [];
+        return next ? [next] : [];
       }),
     });
     if (!next) {
@@ -242,7 +242,7 @@ function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport })
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-foreground/75 px-2 py-1 text-xs font-semibold text-white">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
               <rect x="5" y="2" width="9" height="9" rx="2"/><path d="M2 5v7a2 2 0 0 0 2 2h7"/>
-            </svg>2장
+            </svg>{card.extraPhoto ? 3 : 2}장
           </span>
         )}
       </div>

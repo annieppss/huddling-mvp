@@ -6,6 +6,7 @@ import type {
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
+  PhotoEdit,
 } from "@/app/cards/card.types";
 
 export {
@@ -36,8 +37,8 @@ export function getMedicineCard(id: string) {
   return store.getMedicineCard(id);
 }
 
-export function updateMedicineCard(id: string, fields: MedicineCardFields, backPhoto?: Blob | null) {
-  return store.updateMedicineCard(id, fields, backPhoto);
+export function updateMedicineCard(id: string, fields: MedicineCardFields, edit?: PhotoEdit) {
+  return store.updateMedicineCard(id, fields, edit);
 }
 
 export function setCardClassificationEvidence(

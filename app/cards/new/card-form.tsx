@@ -1,5 +1,6 @@
 "use client";
 
+import { useLabelScan } from "@/app/cards/use-label-scan";
 import { PhotoPicker } from "@/app/cards/photo-picker";
 import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
@@ -18,8 +19,9 @@ export function CardForm() {
   const input = useRef<HTMLInputElement>(null);
   const [practice, setPractice] = useState(false);
   const notify = useSaveNotice();
-  const [photo, setPhoto] = useState<Blob>();
-  const [backPhoto, setBackPhoto] = useState<Blob>();
+  const [photos, setPhotos] = useState<Blob[]>([]);
+  const [photo, backPhoto, extraPhoto] = photos;
+  const scan = useLabelScan(photos, true);
   const [checking, setChecking] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -31,8 +33,7 @@ export function CardForm() {
     saving.current = false;
     setPractice(false);
     setFormKey((key) => key + 1);
-    setPhoto(undefined);
-    setBackPhoto(undefined);
+    setPhotos([]);
     setChecking(false);
     setSaveError("");
     setIsSaving(false);
@@ -49,7 +50,7 @@ export function CardForm() {
   async function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!photo || checking || saving.current) return;
+    if (!photo || checking || scan.busy || saving.current) return;
 
     const form = new FormData(event.currentTarget);
     saving.current = true;
@@ -61,6 +62,7 @@ export function CardForm() {
         id: crypto.randomUUID(),
         photo,
         backPhoto,
+        extraPhoto,
         ...readCardFields(form),
         createdAt: Date.now(),
       });
@@ -90,14 +92,9 @@ export function CardForm() {
         />
       )}
       <fieldset disabled={isSaving} className="min-w-0 space-y-4">
-        <PhotoPicker input={input} front={photo} back={backPhoto}
-          checking={checking} onChecking={busy => { setChecking(busy); setSaveError(""); }}
-          onFront={(first, second) => { setPhoto(first); if (second) setBackPhoto(second); }}
-          onBack={next => setBackPhoto(next ?? undefined)}
-          onSwap={() => { setPhoto(backPhoto); setBackPhoto(photo); }} />
-        <p className="text-sm text-muted">제품 정보는 직접 적어 주세요. 사진만 먼저 저장해도 돼요.</p>
-
-        <CardFields />
+        <PhotoPicker input={input} photos={photos} onChange={setPhotos}
+          checking={checking} onChecking={busy => { setChecking(busy); setSaveError(""); }} />
+        <CardFields scan={scan} />
 
         {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
         {!photo && !isSaving && (
@@ -107,11 +104,11 @@ export function CardForm() {
         )}
         <button
           type="submit"
-          disabled={!photo || checking || isSaving}
+          disabled={!photo || checking || scan.busy || isSaving}
           aria-describedby={!photo && !isSaving ? "save-hint" : undefined}
           className="btn-primary w-full"
         >
-          {isSaving ? "저장 중…" : "저장"}
+          {isSaving ? "저장 중…" : scan.busy ? "스캔 중…" : "저장"}
         </button>
       </fieldset>
     </form>

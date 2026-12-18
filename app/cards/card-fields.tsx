@@ -1,6 +1,11 @@
+import { usePurposeTranslation } from "@/app/cards/use-purpose-translation";
 import { useId, useState } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
+import { PHOTO_LABELS } from "@/app/cards/card.types";
+import { LabelScanStatus } from "@/app/cards/label-scan-status";
+import type { LabelScan } from "@/app/cards/use-label-scan";
+import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 
 const optionalFields = [
@@ -29,17 +34,72 @@ export function readCardFields(form: FormData): MedicineCardFields {
   };
 }
 
-export function CardFields({ card }: { card?: MedicineCardFields }) {
-  const [expiryUnknown, setExpiryUnknown] = useState(!card?.expiryDate);
+export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: LabelScan }) {
+  // A user edit (including deliberately clearing a field) always wins over
+  // asynchronous readings. Only untouched OCR values follow photo changes.
+  const [edits, setEdits] = useState<Partial<Record<ScanField, string>>>({});
+  const [unknown, setUnknown] = useState<boolean>();
   const expiryLabelId = useId();
+  function reading(key: ScanField) {
+    if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
+    return scan?.readings?.[key];
+  }
+  const purpose = reading("purpose");
+  const translation = usePurposeTranslation(purpose,
+    purpose ? scan?.pages?.[purpose.index]?.map(item => item.text).join("\n") ?? "" : "");
+  const value = (key: ScanField) => {
+    if (key === "purpose" && translation?.translated) return translation.translated;
+    return edits[key] ?? (card?.[key] || reading(key)?.value || "");
+  };
+  const edit = (key: ScanField, next: string) => setEdits(previous => ({ ...previous, [key]: next }));
+  const expiryUnknown = unknown ?? !value("expiryDate");
+  const fields: ScanField[] = ["name", "purpose", "instructions", "expiryDate"];
+  const filled = fields.filter(key => reading(key)).length;
+
+  function badge(key: ScanField) {
+    const item = reading(key);
+    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{PHOTO_LABELS[item.index]} · {key === "purpose" && translation?.translated ? "자동 번역" : "자동 입력"}</span>;
+  }
 
   return (
     <>
+      {scan && <LabelScanStatus scan={scan} filled={filled} />}
       {optionalFields.map(([name, label, hint]) => (
-        <label key={name} className="block font-semibold">
-          {label} <span className="font-normal text-muted">(선택)</span>
-          <input className="field font-medium" name={name} defaultValue={card?.[name]} placeholder={hint} />
-        </label>
+        <div key={name}>
+          <label className="block font-semibold">
+            {label} <span className="font-normal text-muted">(선택)</span>{badge(name)}
+            {name === "name" ? (
+              <input className="field font-medium" name={name} value={value(name)} placeholder={hint}
+                onChange={event => edit(name, event.target.value)} />
+            ) : (
+              <textarea className="field resize-y font-medium [field-sizing:content] max-h-52" rows={1} name={name}
+                value={value(name)} placeholder={hint} onChange={event => edit(name, event.target.value)} />
+            )}
+          </label>
+          {name === "purpose" && translation && (
+            <div aria-live="polite" className="mt-2 text-sm leading-relaxed break-keep text-muted">
+              {translation.comparison ? (
+                <>
+                  <p className="[overflow-wrap:anywhere]">
+                    {translation.translated ? "원문" : "한국어 번역"} · <span lang={translation.translated ? undefined : "ko"}>{translation.comparison}</span>
+                  </p>
+                  <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4"
+                    onClick={translation.toggle}>
+                    {translation.translated ? "원문으로 바꾸기" : "한국어로 바꾸기"}
+                  </button>
+                </>
+              ) : translation.download ? (
+                <>
+                  <p>처음 한 번은 이 기기에 번역 파일을 받아야 해요.</p>
+                  <button type="button" className="btn-secondary mt-2 w-full" onClick={translation.download}>
+                    번역 파일 받고 한국어로 보기
+                  </button>
+                </>
+              ) : translation.pending ? "이 기기에서 용도를 번역하고 있어요." :
+                "번역할 수 없어 포장 원문을 넣었어요. 확인 후 수정해 주세요."}
+            </div>
+          )}
+        </div>
       ))}
       <div>
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 font-semibold">
@@ -48,21 +108,28 @@ export function CardFields({ card }: { card?: MedicineCardFields }) {
             type="checkbox"
             role="switch"
             checked={expiryUnknown}
-            onChange={(event) => setExpiryUnknown(event.currentTarget.checked)}
+            onChange={(event) => setUnknown(event.currentTarget.checked)}
             className="h-[26px] w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-line p-[3px] after:block after:size-5 after:rounded-full after:bg-background checked:bg-brand checked:after:translate-x-[18px]"
           />
         </label>
         <div className="mt-2">
-          <span id={expiryLabelId} className="font-semibold">유통기한 <span className="font-normal text-muted">(선택)</span></span>
+          <span id={expiryLabelId} className="font-semibold">유통기한 <span className="font-normal text-muted">(선택)</span>{badge("expiryDate")}</span>
           <ExpiryDatePicker
             name="expiryDate"
             labelId={expiryLabelId}
-            defaultValue={card?.expiryDate}
+            value={value("expiryDate")}
+            onChange={next => edit("expiryDate", next)}
             disabled={expiryUnknown}
           />
           {expiryUnknown && <p className="mt-2 text-muted">모름으로 저장돼요. 나중에 수정할 수 있어요.</p>}
         </div>
       </div>
+      {filled > 0 && (
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
+          <input key={translation?.translated} type="checkbox" required className="size-5 shrink-0 accent-brand" />
+          자동 입력된 내용을 포장과 대조했어요
+        </label>
+      )}
       <label className="block font-semibold">
         분류
         <select name="category" defaultValue={card?.category ?? CARD_CATEGORIES[0]} className="field font-medium">

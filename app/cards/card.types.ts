@@ -33,14 +33,23 @@ export interface MedicineCard {
   classificationEvidence?: ClassificationEvidence;
 }
 
-export type CardWithPhotos = MedicineCard & { backPhoto?: Blob };
+export type CardWithPhotos = MedicineCard & { backPhoto?: Blob; extraPhoto?: Blob };
+
+export type PhotoSource = Blob | string;
+export type PhotoEdit = { original: PhotoSource; photos: PhotoSource[] };
+export const PHOTO_LABELS = ["앞면", "뒷면", "추가 사진"] as const;
 
 // Reads return the local photo or the path in the user's private bucket.
 // Creation and PNG generation still require the actual image.
 export type SavedCard = Omit<MedicineCard, "photo"> & {
-  photo: Blob | string;
-  backPhoto?: Blob | string;
+  photo: PhotoSource;
+  backPhoto?: PhotoSource;
+  extraPhoto?: PhotoSource;
 };
+
+export function cardPhotos(card: SavedCard): PhotoSource[] {
+  return [card.photo, card.backPhoto, card.extraPhoto].filter((photo): photo is PhotoSource => photo !== undefined);
+}
 
 export type MedicineCardFields = Pick<
   MedicineCard,

@@ -60,17 +60,22 @@ export function ExpiryDatePicker({
   name,
   labelId,
   defaultValue,
+  value: controlled,
+  onChange,
   disabled,
 }: {
   name: string;
   labelId: string;
   defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
   disabled: boolean;
 }) {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const [value, setValue] = useState(defaultValue ?? "");
+  const [localValue, setValue] = useState(defaultValue ?? "");
+  const value = controlled ?? localValue;
   const [draft, setDraft] = useState<CalendarDate | null>(null);
   const [focusDate, setFocusDate] = useState<CalendarDate | null>(null);
   const [today, setToday] = useState<CalendarDate | null>(null);
@@ -109,7 +114,7 @@ export function ExpiryDatePicker({
 
   function applyDraft() {
     if (!draft) return;
-    setValue(toIso(draft));
+    (onChange ?? setValue)(toIso(draft));
     closeSheet();
   }
 

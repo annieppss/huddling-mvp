@@ -1,6 +1,9 @@
 "use client";
 
 import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
+import { PHOTO_LABELS, cardPhotos } from "@/app/cards/card.types";
+import type { PhotoSource } from "@/app/cards/card.types";
+import { useLabelScan } from "@/app/cards/use-label-scan";
 import { PhotoPicker } from "@/app/cards/photo-picker";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -27,8 +30,10 @@ export function CardDetails({ id }: { id: string }) {
   const [detail, setDetail] = useState<CardDetailState>({ status: "loading" });
   const notify = useSaveNotice();
   const [editing, setEditing] = useState(false);
-  const [viewBack, setViewBack] = useState(false);
-  const [backChange, setBackChange] = useState<Blob | null>();
+  const [side, setSide] = useState(0);
+  const [photos, setPhotos] = useState<PhotoSource[]>([]);
+  const [changed, setChanged] = useState(false);
+  const scan = useLabelScan(photos, editing && changed);
   const [checking, setChecking] = useState(false);
   const zoom = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -59,31 +64,32 @@ export function CardDetails({ id }: { id: string }) {
     };
   }, [id]);
 
-  function showUpdatedCard(card: SavedCard | undefined) {
+  function showUpdatedCard(card: SavedCard | undefined, changedPhotos = false) {
     setDetail((current) => {
       if (current.status !== "ready") return current;
 
       if (!card) return { status: "missing" };
       // IndexedDB returns a new Blob even when only the text changed.
-      const photo = typeof card.photo === "string" ? card.photo : current.card.photo;
+      const photo = changedPhotos || typeof card.photo === "string" ? card.photo : current.card.photo;
       return { status: "ready", card: { ...card, photo } };
     });
   }
 
   async function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (detail.status !== "ready" || checking || isSaving) return;
+    if (detail.status !== "ready" || !photos.length || checking || scan.busy || isSaving) return;
 
     const fields = readCardFields(new FormData(event.currentTarget));
     setIsSaving(true);
     setSaveError("");
 
     try {
-      const updated = await updateMedicineCard(id, fields, backChange);
-      showUpdatedCard(updated);
+      const edit = changed ? { original: detail.card.photo, photos } : undefined;
+      const updated = await updateMedicineCard(id, fields, edit);
+      showUpdatedCard(updated, changed);
       if (updated) notify({ text: "기록을 수정했어요." });
-      if (backChange !== undefined) setViewBack(!!backChange);
-      setBackChange(undefined);
+      if (changed) setSide(photos.length - 1);
+      setPhotos([]);
       setEditing(false);
     } catch {
       setSaveError("변경 내용을 저장하지 못했어요. 다시 눌러 주세요.");
@@ -94,7 +100,9 @@ export function CardDetails({ id }: { id: string }) {
 
   const photo = useCardPhoto(detail.status === "ready" ? detail.card.photo : null);
 
-  const back = useCardPhoto(detail.status === "ready" && viewBack && !editing ? detail.card.backPhoto ?? null : null);
+  const sources = detail.status === "ready" ? cardPhotos(detail.card) : [];
+  const activeSide = sources[side] ? side : 0;
+  const other = useCardPhoto(activeSide && !editing ? sources[activeSide] : null);
 
   if (detail.status !== "ready") {
     return (
@@ -105,9 +113,8 @@ export function CardDetails({ id }: { id: string }) {
   }
 
   const { card } = detail;
-  const rear = !!card.backPhoto && viewBack;
-  const current = rear ? back : photo;
-  const alt = rear ? "약 뒷면" : "약 앞면";
+  const current = activeSide ? other : photo;
+  const alt = "약 " + PHOTO_LABELS[activeSide];
 
   return (
     <div className="space-y-4">
@@ -115,16 +122,17 @@ export function CardDetails({ id }: { id: string }) {
         <form onSubmit={saveCard}>
           <fieldset disabled={isSaving} className="min-w-0 space-y-4">
             <legend className="mb-4 text-xl font-bold">모약기록 수정</legend>
-            <PhotoPicker front={card.photo} back={backChange === undefined ? card.backPhoto : backChange ?? undefined}
-              checking={checking} onChecking={setChecking} onBack={setBackChange} />
-            <CardFields card={card} />
+            <PhotoPicker photos={photos} onChange={next => { setPhotos(next); setChanged(true); }}
+              checking={checking} onChecking={setChecking} />
+            {!photos.length && <p role="status" className="text-sm text-muted">사진을 한 장 이상 골라야 변경 내용을 저장할 수 있어요.</p>}
+            <CardFields card={card} scan={scan} />
             {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
             <div className="grid grid-cols-2 gap-4">
-              <button type="button" onClick={() => { setBackChange(undefined); setChecking(false); setEditing(false); }} className="btn-secondary">
+              <button type="button" onClick={() => { setPhotos([]); setChecking(false); setEditing(false); }} className="btn-secondary">
                 취소
               </button>
-              <button type="submit" disabled={checking} className="btn-primary">
-                {isSaving ? "저장 중…" : "변경 저장"}
+              <button type="submit" disabled={!photos.length || checking || scan.busy} className="btn-primary">
+                {isSaving ? "저장 중…" : scan.busy ? "스캔 중…" : "변경 저장"}
               </button>
             </div>
           </fieldset>
@@ -146,11 +154,11 @@ export function CardDetails({ id }: { id: string }) {
               )}
             </div>
             {card.backPhoto && (
-              <div role="group" aria-label="약 사진" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1">
-                {["앞면", "뒷면"].map((side, index) => (
-                  <button key={side} type="button" aria-pressed={rear === (index === 1)}
+              <div role="group" aria-label="약 사진" className="grid grid-flow-col auto-cols-fr gap-1 rounded-2xl bg-surface p-1">
+                {PHOTO_LABELS.slice(0, sources.length).map((side, index) => (
+                  <button key={side} type="button" aria-pressed={activeSide === index}
                     className="min-h-11 rounded-xl font-semibold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-                    onClick={() => setViewBack(index === 1)}>{side}</button>
+                    onClick={() => setSide(index)}>{side}</button>
                 ))}
               </div>
             )}
@@ -168,6 +176,8 @@ export function CardDetails({ id }: { id: string }) {
               type="button"
               onClick={() => {
                 setSaveError("");
+                setPhotos(sources);
+                setChanged(false);
                 setEditing(true);
               }}
               className="btn-secondary w-full"

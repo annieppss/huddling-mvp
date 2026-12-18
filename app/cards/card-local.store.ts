@@ -4,6 +4,7 @@ import type {
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
+  PhotoEdit,
 } from "@/app/cards/card.types";
 
 // Browser-only storage. Used when the Supabase environment variables are not set.
@@ -86,11 +87,15 @@ async function changeMedicineCard(
   return updatedCard;
 }
 
-export function updateMedicineCard(id: string, fields: MedicineCardFields, backPhoto?: Blob | null) {
+export function updateMedicineCard(id: string, fields: MedicineCardFields, edit?: PhotoEdit) {
+  const photos = edit?.photos;
+  if (photos && (photos.length < 1 || photos.length > 3 || !photos.every(photo => photo instanceof Blob))) {
+    throw new Error("Invalid local photo set");
+  }
   return changeMedicineCard(id, (card) => ({
     ...card,
     ...fields,
-    backPhoto: backPhoto === undefined ? card.backPhoto : backPhoto ?? undefined,
+    ...(photos && { photo: photos[0] as Blob, backPhoto: photos[1] as Blob | undefined, extraPhoto: photos[2] as Blob | undefined }),
     classificationEvidence:
       card.category === fields.category ? card.classificationEvidence : undefined,
   }));
