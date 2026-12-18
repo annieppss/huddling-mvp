@@ -132,7 +132,7 @@ export function CabinetGuide(props: GuideProps) {
             </button>
             <div className="guide-copy">
               <h2 tabIndex={-1} id="guide-heading">여기서 <b>약 사진</b>을 골라요</h2>
-              <p id="guide-description">이름과 쓰는 법은 나중에 적어도 돼요.</p>
+              <p id="guide-description">앞뒷면을 함께 고르거나 한 장만 올려도 돼요.</p>
             </div>
             <button type="button" className="guide-practice" onClick={() => {
               close();

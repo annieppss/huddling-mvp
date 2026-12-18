@@ -2,6 +2,7 @@ import * as localStore from "@/app/cards/card-local.store";
 import * as remoteStore from "@/app/cards/card-remote.store";
 import { isSupabaseConfigured } from "@/app/cards/supabase.config";
 import type {
+  CardWithPhotos,
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
@@ -19,7 +20,7 @@ export type { MedicineCard, MedicineCardFields, SavedCard } from "@/app/cards/ca
 // Supabase when its environment variables are set, otherwise browser-only storage.
 const store = isSupabaseConfigured ? remoteStore : localStore;
 
-export function addMedicineCard(card: MedicineCard) {
+export function addMedicineCard(card: CardWithPhotos) {
   return store.addMedicineCard(card);
 }
 
@@ -35,8 +36,8 @@ export function getMedicineCard(id: string) {
   return store.getMedicineCard(id);
 }
 
-export function updateMedicineCard(id: string, fields: MedicineCardFields) {
-  return store.updateMedicineCard(id, fields);
+export function updateMedicineCard(id: string, fields: MedicineCardFields, backPhoto?: Blob | null) {
+  return store.updateMedicineCard(id, fields, backPhoto);
 }
 
 export function setCardClassificationEvidence(

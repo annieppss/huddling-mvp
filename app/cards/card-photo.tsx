@@ -49,9 +49,9 @@ export function useCardPhoto(source: Blob | string | null) {
   };
 }
 
-export function CardPhoto({ photo }: { photo: ReturnType<typeof useCardPhoto> }) {
+export function CardPhoto({ photo, alt = "저장한 약 사진" }: { photo: ReturnType<typeof useCardPhoto>; alt?: string }) {
   if (photo.url) {
-    return <Image src={photo.url} alt="저장한 약 사진" fill unoptimized className="object-contain" />;
+    return <Image src={photo.url} alt={alt} fill unoptimized className="object-contain" />;
   }
 
   return (

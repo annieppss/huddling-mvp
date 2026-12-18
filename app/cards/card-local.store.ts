@@ -1,5 +1,6 @@
 import { isExportableCategory } from "@/app/cards/card.types";
 import type {
+  CardWithPhotos,
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
@@ -42,7 +43,7 @@ async function runCardTransaction<Result>(
   }
 }
 
-export async function addMedicineCard(card: MedicineCard) {
+export async function addMedicineCard(card: CardWithPhotos) {
   await runCardTransaction("readwrite", (store) => store.add(card));
 }
 
@@ -50,26 +51,26 @@ export async function deleteMedicineCard(id: string) {
   await runCardTransaction("readwrite", (store) => store.delete(id));
 }
 
-export async function listMedicineCards(): Promise<MedicineCard[]> {
-  const cards: MedicineCard[] = await runCardTransaction("readonly", (store) =>
+export async function listMedicineCards(): Promise<CardWithPhotos[]> {
+  const cards: CardWithPhotos[] = await runCardTransaction("readonly", (store) =>
     store.getAll(),
   );
 
   return cards.sort((first, second) => second.createdAt - first.createdAt);
 }
 
-export function getMedicineCard(id: string): Promise<MedicineCard | undefined> {
+export function getMedicineCard(id: string): Promise<CardWithPhotos | undefined> {
   return runCardTransaction("readonly", (store) => store.get(id));
 }
 
 async function changeMedicineCard(
   id: string,
-  update: (card: MedicineCard) => MedicineCard,
+  update: (card: CardWithPhotos) => CardWithPhotos,
 ) {
-  let updatedCard: MedicineCard | undefined;
+  let updatedCard: CardWithPhotos | undefined;
 
   await runCardTransaction("readwrite", (store) => {
-    const request: IDBRequest<MedicineCard | undefined> = store.get(id);
+    const request: IDBRequest<CardWithPhotos | undefined> = store.get(id);
 
     request.onsuccess = () => {
       const existingCard = request.result;
@@ -85,10 +86,11 @@ async function changeMedicineCard(
   return updatedCard;
 }
 
-export function updateMedicineCard(id: string, fields: MedicineCardFields) {
+export function updateMedicineCard(id: string, fields: MedicineCardFields, backPhoto?: Blob | null) {
   return changeMedicineCard(id, (card) => ({
     ...card,
     ...fields,
+    backPhoto: backPhoto === undefined ? card.backPhoto : backPhoto ?? undefined,
     classificationEvidence:
       card.category === fields.category ? card.classificationEvidence : undefined,
   }));

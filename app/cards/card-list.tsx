@@ -238,6 +238,13 @@ function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport })
     <li className="relative min-w-0 overflow-hidden rounded-2xl border border-line-subtle bg-surface hover:border-line focus-within:outline-2 focus-within:outline-sky">
       <div className="relative aspect-square w-full">
         <CardPhoto photo={photo} />
+        {card.backPhoto && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-foreground/75 px-2 py-1 text-xs font-semibold text-white">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <rect x="5" y="2" width="9" height="9" rx="2"/><path d="M2 5v7a2 2 0 0 0 2 2h7"/>
+            </svg>2장
+          </span>
+        )}
       </div>
       <Link
         href={`/cards/${encodeURIComponent(card.id)}`}

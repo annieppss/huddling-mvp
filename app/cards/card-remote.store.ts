@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isExportableCategory } from "@/app/cards/card.types";
 import type {
+  CardWithPhotos,
   ClassificationEvidence,
   MedicineCard,
   MedicineCardFields,
@@ -29,7 +30,37 @@ interface CardRow {
   created_at: string;
 }
 
-// Photos never change after a card is created, so one download per card is enough.
+// Photo paths are immutable. Legacy rows point at a single object, while pairs use
+// sibling /front and /back objects inside the same private, owner-scoped folder.
+function backPath(front: string) {
+  return front.endsWith("/front") ? front.slice(0, -5) + "back" : undefined;
+}
+
+async function removePhotos(client: SupabaseClient, front: string) {
+  const back = backPath(front);
+  const paths = back ? [front, back] : [front];
+  for (const path of paths) photoCache.delete(path);
+  await client.storage.from(BUCKET).remove(paths);
+}
+
+async function uploadPhotos(client: SupabaseClient, path: string, photo: Blob | string, back?: Blob) {
+  const storage = client.storage.from(BUCKET);
+  const front = back ? path + "/front" : path;
+  const first = typeof photo === "string"
+    ? await storage.copy(photo, front)
+    : await storage.upload(front, photo, { contentType: photo.type, upsert: false });
+  if (first.error) throw first.error;
+
+  if (back) {
+    const second = await storage.upload(path + "/back", back, { contentType: back.type, upsert: false });
+    if (second.error) {
+      await storage.remove([front]);
+      throw second.error;
+    }
+  }
+  return front;
+}
+
 const photoCache = new Map<string, Blob>();
 
 function toFieldColumns(fields: MedicineCardFields) {
@@ -59,6 +90,7 @@ function toCard(row: CardRow): SavedCard {
   return {
     id: row.id,
     photo: row.photo_path,
+    backPhoto: backPath(row.photo_path),
     name: row.name,
     purpose: row.purpose,
     instructions: row.instructions,
@@ -79,17 +111,11 @@ async function fetchRow(client: SupabaseClient, id: string) {
   return (data as CardRow | null) ?? undefined;
 }
 
-export async function addMedicineCard(card: MedicineCard) {
+export async function addMedicineCard(card: CardWithPhotos) {
   const { client, userId } = await getAuthenticatedClient();
-  const photoPath = `${userId}/${card.id}`;
+  const photoPath = await uploadPhotos(client, userId + "/" + card.id, card.photo, card.backPhoto);
 
-  const upload = await client.storage.from(BUCKET).upload(photoPath, card.photo, {
-    contentType: card.photo.type || "application/octet-stream",
-    upsert: false,
-  });
-  if (upload.error) throw upload.error;
-
-  const { error } = await client.from(TABLE).insert({
+  const { error, status } = await client.from(TABLE).insert({
     id: card.id,
     photo_path: photoPath,
     ...toFieldColumns(card),
@@ -98,9 +124,12 @@ export async function addMedicineCard(card: MedicineCard) {
   });
 
   if (error) {
-    // Do not leave an orphan photo behind when the card row could not be saved.
-    await client.storage.from(BUCKET).remove([photoPath]);
-    throw error;
+    // A lost response can follow a committed insert. Never delete a live pair.
+    const latest = status === 0 ? await fetchRow(client, card.id) : undefined;
+    if (latest?.photo_path !== photoPath) {
+      await removePhotos(client, photoPath);
+      throw error;
+    }
   }
 
   photoCache.set(photoPath, card.photo);
@@ -128,10 +157,17 @@ export async function getMedicineCard(id: string): Promise<SavedCard | undefined
 export async function updateMedicineCard(
   id: string,
   fields: MedicineCardFields,
+  backPhoto?: Blob | null,
 ): Promise<SavedCard | undefined> {
-  const { client } = await getAuthenticatedClient();
+  const { client, userId } = await getAuthenticatedClient();
   const existing = await fetchRow(client, id);
   if (!existing) return undefined;
+
+  // Publish both files with one conditional row update. A cancelled edit or a
+  // failed upload must not replace any part of the currently saved pair.
+  const next = backPhoto === undefined ? undefined : await uploadPhotos(
+    client, userId + "/" + id + "-" + crypto.randomUUID(), existing.photo_path, backPhoto ?? undefined,
+  );
 
   // Changing the category invalidates the evidence that was chosen for the old one.
   const keepEvidence = existing.category === fields.category;
@@ -139,14 +175,27 @@ export async function updateMedicineCard(
     .from(TABLE)
     .update({
       ...toFieldColumns(fields),
+      ...(next && { photo_path: next }),
       classification_evidence: keepEvidence ? existing.classification_evidence : null,
     })
     .eq("id", id)
+    .eq("photo_path", existing.photo_path)
     .select("*")
     .maybeSingle();
-  if (error) throw error;
 
-  return data ? toCard(data as CardRow) : undefined;
+  if (error || !data) {
+    // If the network failed after the write, check which files are live first.
+    const latest = await fetchRow(client, id);
+    if (next && latest?.photo_path === next) {
+      await removePhotos(client, existing.photo_path);
+      return toCard(latest);
+    }
+    if (next) await removePhotos(client, next);
+    if (error || latest) throw error ?? new Error("The record changed while saving");
+    return;
+  }
+  if (next) await removePhotos(client, existing.photo_path);
+  return toCard(data as CardRow);
 }
 
 export async function setCardClassificationEvidence(
@@ -184,10 +233,12 @@ export async function deleteMedicineCard(id: string) {
   const existing = await fetchRow(client, id);
   if (!existing) return;
 
-  const { error } = await client.from(TABLE).delete().eq("id", id);
+  const { data, error } = await client.from(TABLE).delete()
+    .eq("id", id).eq("photo_path", existing.photo_path).select("photo_path").maybeSingle();
   if (error) throw error;
-
-  photoCache.delete(existing.photo_path);
-  // The row is already gone, so a failed photo cleanup must not fail the delete.
-  await client.storage.from(BUCKET).remove([existing.photo_path]);
+  if (!data) {
+    if (await fetchRow(client, id)) throw new Error("The record changed while deleting");
+    return;
+  }
+  await removePhotos(client, existing.photo_path);
 }

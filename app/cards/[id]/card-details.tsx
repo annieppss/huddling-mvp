@@ -1,7 +1,8 @@
 "use client";
 
 import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
-import { useEffect, useState } from "react";
+import { PhotoPicker } from "@/app/cards/photo-picker";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { CardDelete } from "@/app/cards/[id]/card-delete";
@@ -26,12 +27,15 @@ export function CardDetails({ id }: { id: string }) {
   const [detail, setDetail] = useState<CardDetailState>({ status: "loading" });
   const notify = useSaveNotice();
   const [editing, setEditing] = useState(false);
+  const [viewBack, setViewBack] = useState(false);
+  const [backChange, setBackChange] = useState<Blob | null>();
+  const [checking, setChecking] = useState(false);
+  const zoom = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     let active = true;
-
 
     async function loadCard() {
       try {
@@ -60,24 +64,26 @@ export function CardDetails({ id }: { id: string }) {
       if (current.status !== "ready") return current;
 
       if (!card) return { status: "missing" };
-      // Editing text/evidence never replaces the photo. IndexedDB returns a new
-      // Blob on each read, so retain the already decoded photo for this card.
-      return { status: "ready", card: { ...card, photo: current.card.photo } };
+      // IndexedDB returns a new Blob even when only the text changed.
+      const photo = typeof card.photo === "string" ? card.photo : current.card.photo;
+      return { status: "ready", card: { ...card, photo } };
     });
   }
 
   async function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (detail.status !== "ready" || isSaving) return;
+    if (detail.status !== "ready" || checking || isSaving) return;
 
     const fields = readCardFields(new FormData(event.currentTarget));
     setIsSaving(true);
     setSaveError("");
 
     try {
-      const updated = await updateMedicineCard(id, fields);
+      const updated = await updateMedicineCard(id, fields, backChange);
       showUpdatedCard(updated);
       if (updated) notify({ text: "기록을 수정했어요." });
+      if (backChange !== undefined) setViewBack(!!backChange);
+      setBackChange(undefined);
       setEditing(false);
     } catch {
       setSaveError("변경 내용을 저장하지 못했어요. 다시 눌러 주세요.");
@@ -88,6 +94,8 @@ export function CardDetails({ id }: { id: string }) {
 
   const photo = useCardPhoto(detail.status === "ready" ? detail.card.photo : null);
 
+  const back = useCardPhoto(detail.status === "ready" && viewBack && !editing ? detail.card.backPhoto ?? null : null);
+
   if (detail.status !== "ready") {
     return (
       <p role={detail.status === "error" ? "alert" : "status"} className={detail.status === "error" ? "font-medium text-danger" : "text-muted"}>
@@ -97,24 +105,25 @@ export function CardDetails({ id }: { id: string }) {
   }
 
   const { card } = detail;
+  const rear = !!card.backPhoto && viewBack;
+  const current = rear ? back : photo;
+  const alt = rear ? "약 뒷면" : "약 앞면";
 
   return (
     <div className="space-y-4">
-      <div className="relative h-64 overflow-hidden rounded-2xl border border-line-subtle bg-surface">
-        <CardPhoto photo={photo} />
-      </div>
-
       {editing ? (
         <form onSubmit={saveCard}>
           <fieldset disabled={isSaving} className="min-w-0 space-y-4">
             <legend className="mb-4 text-xl font-bold">모약기록 수정</legend>
+            <PhotoPicker front={card.photo} back={backChange === undefined ? card.backPhoto : backChange ?? undefined}
+              checking={checking} onChecking={setChecking} onBack={setBackChange} />
             <CardFields card={card} />
             {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}
             <div className="grid grid-cols-2 gap-4">
-              <button type="button" onClick={() => setEditing(false)} className="btn-secondary">
+              <button type="button" onClick={() => { setBackChange(undefined); setChecking(false); setEditing(false); }} className="btn-secondary">
                 취소
               </button>
-              <button type="submit" className="btn-primary">
+              <button type="submit" disabled={checking} className="btn-primary">
                 {isSaving ? "저장 중…" : "변경 저장"}
               </button>
             </div>
@@ -122,6 +131,37 @@ export function CardDetails({ id }: { id: string }) {
         </form>
       ) : (
         <>
+          <div className="space-y-2">
+            <div className="relative h-64 overflow-hidden rounded-2xl border border-line-subtle bg-surface">
+              <CardPhoto photo={current} alt={alt} />
+              {current.url && (
+                <button type="button" aria-label={alt + " 크게 보기"} aria-haspopup="dialog"
+                  className="absolute inset-0 flex items-end justify-end p-2" onClick={() => zoom.current?.showModal()}>
+                  <span className="grid size-10 place-items-center rounded-full border border-line-subtle bg-background shadow-sm">
+                    <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6" />
+                    </svg>
+                  </span>
+                </button>
+              )}
+            </div>
+            {card.backPhoto && (
+              <div role="group" aria-label="약 사진" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1">
+                {["앞면", "뒷면"].map((side, index) => (
+                  <button key={side} type="button" aria-pressed={rear === (index === 1)}
+                    className="min-h-11 rounded-xl font-semibold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                    onClick={() => setViewBack(index === 1)}>{side}</button>
+                ))}
+              </div>
+            )}
+            <dialog ref={zoom} className="m-auto w-[94vw] max-w-4xl rounded-2xl bg-background p-2 backdrop:bg-foreground/80" aria-label={alt}>
+              <div className="flex items-center justify-between pl-3 font-semibold">
+                {alt}
+                <button type="button" className="min-h-11 rounded-lg px-3" onClick={() => zoom.current?.close()}>닫기</button>
+              </div>
+              <div className="relative h-[72dvh]"><CardPhoto photo={current} alt={alt + " 확대"} /></div>
+            </dialog>
+          </div>
           <CardSummary card={card} />
           <div className="space-y-4">
             <button

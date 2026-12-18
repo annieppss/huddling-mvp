@@ -33,9 +33,14 @@ export interface MedicineCard {
   classificationEvidence?: ClassificationEvidence;
 }
 
+export type CardWithPhotos = MedicineCard & { backPhoto?: Blob };
+
 // Reads return the local photo or the path in the user's private bucket.
 // Creation and PNG generation still require the actual image.
-export type SavedCard = Omit<MedicineCard, "photo"> & { photo: Blob | string };
+export type SavedCard = Omit<MedicineCard, "photo"> & {
+  photo: Blob | string;
+  backPhoto?: Blob | string;
+};
 
 export type MedicineCardFields = Pick<
   MedicineCard,
