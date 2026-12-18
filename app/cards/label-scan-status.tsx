@@ -1,24 +1,33 @@
 import { PHOTO_LABELS } from "@/app/cards/card.types";
 import type { LabelScan } from "@/app/cards/use-label-scan";
 
-export function LabelScanStatus({ scan, filled }: { scan: LabelScan; filled: number }) {
+export function LabelScanStatus({ scan, filled, partialName }: { scan: LabelScan; filled: number; partialName: boolean }) {
   const { count, busy, failed, progress, korean, vietnamese, pages } = scan;
   if (!count) return (
     <p className="text-sm break-keep text-muted">
-      사진을 고르면 이 기기에서 자동으로 스캔해요. 번역할 수 있는 용도는 한국어로 채워요. 처음에는 인식 파일을 받느라 시간이 걸릴 수 있어요.
+      사진을 고르면 이 기기에서 자동으로 스캔해요. 번역할 수 있는 제품명과 용도는 한국어로 채워요. 처음에는 인식 파일을 받느라 시간이 걸릴 수 있어요.
     </p>
   );
   if (!busy && !failed && !pages) return (
     <button type="button" onClick={scan.start} className="btn-secondary w-full">사진에서 빈칸 자동 입력</button>
   );
 
+  const hasText = pages?.some(page => page.some(item => item.text.trim()));
+  const hasReadings = scan.readings && Object.keys(scan.readings).length > 0;
   const title = busy
     ? vietnamese ? "베트남어를 확인하고 있어요" : korean ? "한글을 확인하고 있어요" : progress === undefined ? "스캔을 준비하고 있어요" : PHOTO_LABELS[progress] + " 스캔 중"
-    : failed ? "사진을 읽지 못했어요" : filled ? filled + "개 항목을 채웠어요" : "더 채울 수 있는 항목이 없어요";
+    : failed ? "사진을 읽지 못했어요"
+    : partialName && filled === 1 ? "이름 일부만 읽었어요"
+    : filled ? filled + "개 항목을 채웠어요"
+    : hasReadings ? "더 채울 수 있는 항목이 없어요"
+    : hasText ? "글자는 읽었지만 항목을 구분하기 어려워요" : "사진에서 글자를 찾지 못했어요";
   const text = busy
     ? "사진을 빼거나 바꿔도 직접 적은 내용은 유지돼요."
     : failed ? "다시 시도하거나 직접 입력해 주세요. 사진만 저장해도 돼요."
+    : partialName ? "이름을 포장과 대조해 고쳐 주세요. 뒷면에 제품명이 보이면 그 사진도 함께 골라 주세요."
     : filled ? "포장과 비교해 틀린 부분을 고쳐 주세요. 불확실한 내용은 비워 두세요."
+    : hasReadings ? "직접 입력하거나 지운 칸은 그대로 두었어요."
+    : hasText ? "아래에서 스캔한 원문을 보고 필요한 내용을 직접 입력해 주세요."
     : "글자가 잘 보이게 찍은 사진을 추가하거나 직접 입력해 주세요.";
 
   return (
@@ -34,7 +43,7 @@ export function LabelScanStatus({ scan, filled }: { scan: LabelScan; filled: num
         </button>
       </div>
       <p className="break-keep leading-relaxed">{text}</p>
-      {pages?.some(page => page.length > 0) && (
+      {pages && hasText && (
         <details className="mt-2">
           <summary className="cursor-pointer py-2 font-semibold">스캔한 원문 보기</summary>
           <p className="mb-2 break-keep text-muted">잘못 읽은 글자가 있을 수 있어요. 제조일과 구분이 어렵거나 연·월만 있는 기한은 자동으로 넣지 않아요.</p>

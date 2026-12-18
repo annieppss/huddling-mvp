@@ -1,4 +1,4 @@
-import { usePurposeTranslation } from "@/app/cards/use-purpose-translation";
+import { useLabelTranslation } from "@/app/cards/use-label-translation";
 import { useId, useState } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
@@ -22,6 +22,7 @@ function readOptionalText(form: FormData, name: string): string {
 export function readCardFields(form: FormData): MedicineCardFields {
   return {
     name: readOptionalText(form, "name"),
+    originalName: readOptionalText(form, "originalName") || undefined,
     purpose: readOptionalText(form, "purpose"),
     instructions: readOptionalText(form, "instructions"),
     expiryDate: readOptionalText(form, "expiryDate"),
@@ -44,11 +45,18 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
     if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
     return scan?.readings?.[key];
   }
+  const nameReading = reading("name");
   const purpose = reading("purpose");
-  const translation = usePurposeTranslation(purpose,
-    purpose ? scan?.pages?.[purpose.index]?.map(item => item.text).join("\n") ?? "" : "");
+  function pageText(index?: number) {
+    return index === undefined ? "" : scan?.pages?.[index]?.map(item => item.text).join("\n") ?? "";
+  }
+  const nameTranslation = useLabelTranslation("name", nameReading, pageText(nameReading?.index));
+  const purposeTranslation = useLabelTranslation("purpose", purpose, pageText(purpose?.index));
+  const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: undefined, expiryDate: undefined };
+  const storedOriginal = edits.name === undefined ? card?.originalName : undefined;
+  const originalName = nameTranslation?.translated ? nameReading?.value : storedOriginal;
   const value = (key: ScanField) => {
-    if (key === "purpose" && translation?.translated) return translation.translated;
+    if (translations[key]?.translated) return translations[key].translated;
     return edits[key] ?? (card?.[key] || reading(key)?.value || "");
   };
   const edit = (key: ScanField, next: string) => setEdits(previous => ({ ...previous, [key]: next }));
@@ -58,12 +66,12 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
 
   function badge(key: ScanField) {
     const item = reading(key);
-    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{PHOTO_LABELS[item.index]} · {key === "purpose" && translation?.translated ? "자동 번역" : "자동 입력"}</span>;
+    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{PHOTO_LABELS[item.index]} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
   }
 
   return (
     <>
-      {scan && <LabelScanStatus scan={scan} filled={filled} />}
+      {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!!nameReading && !!scan.readings?.name?.partial} />}
       {optionalFields.map(([name, label, hint]) => (
         <div key={name}>
           <label className="block font-semibold">
@@ -76,29 +84,11 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
                 value={value(name)} placeholder={hint} onChange={event => edit(name, event.target.value)} />
             )}
           </label>
-          {name === "purpose" && translation && (
-            <div aria-live="polite" className="mt-2 text-sm leading-relaxed break-keep text-muted">
-              {translation.comparison ? (
-                <>
-                  <p className="[overflow-wrap:anywhere]">
-                    {translation.translated ? "원문" : "한국어 번역"} · <span lang={translation.translated ? undefined : "ko"}>{translation.comparison}</span>
-                  </p>
-                  <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4"
-                    onClick={translation.toggle}>
-                    {translation.translated ? "원문으로 바꾸기" : "한국어로 바꾸기"}
-                  </button>
-                </>
-              ) : translation.download ? (
-                <>
-                  <p>처음 한 번은 이 기기에 번역 파일을 받아야 해요.</p>
-                  <button type="button" className="btn-secondary mt-2 w-full" onClick={translation.download}>
-                    번역 파일 받고 한국어로 보기
-                  </button>
-                </>
-              ) : translation.pending ? "이 기기에서 용도를 번역하고 있어요." :
-                "번역할 수 없어 포장 원문을 넣었어요. 확인 후 수정해 주세요."}
-            </div>
+          {name === "name" && originalName && <input type="hidden" name="originalName" value={originalName} />}
+          {name === "name" && storedOriginal && (
+            <p className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">원문 · {storedOriginal}</p>
           )}
+          <TranslationHint field={name === "name" ? "제품명" : label} translation={translations[name]} />
         </div>
       ))}
       <div>
@@ -126,7 +116,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       </div>
       {filled > 0 && (
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
-          <input key={translation?.translated} type="checkbox" required className="size-5 shrink-0 accent-brand" />
+          <input key={JSON.stringify([nameTranslation?.translated, purposeTranslation?.translated])} type="checkbox" required className="size-5 shrink-0 accent-brand" />
           자동 입력된 내용을 포장과 대조했어요
         </label>
       )}
@@ -156,5 +146,32 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
         </div>
       </fieldset>
     </>
+  );
+}
+
+function TranslationHint({ field, translation }: { field: string; translation: ReturnType<typeof useLabelTranslation> }) {
+  if (!translation) return null;
+  return (
+    <div role="group" aria-label={field + " 번역"} aria-live="polite" className="mt-2 text-sm leading-relaxed break-keep text-muted">
+      {translation.comparison ? (
+        <>
+          <p className="[overflow-wrap:anywhere]">
+            {translation.translated ? "원문" : "한국어 번역"} · <span lang={translation.translated ? translation.language : "ko"}>{translation.comparison}</span>
+          </p>
+          <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4"
+            onClick={translation.toggle}>
+            {translation.translated ? "원문으로 바꾸기" : "한국어로 바꾸기"}
+          </button>
+        </>
+      ) : translation.download ? (
+        <>
+          <p>처음 한 번은 이 기기에 번역 파일을 받아야 해요.</p>
+          <button type="button" className="btn-secondary mt-2 w-full" onClick={translation.download}>
+            번역 파일 받고 한국어로 보기
+          </button>
+        </>
+      ) : translation.pending ? "이 기기에서 번역하고 있어요." :
+        "번역할 수 없어 포장 원문을 넣었어요. 확인 후 수정해 주세요."}
+    </div>
   );
 }

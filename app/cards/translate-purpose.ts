@@ -45,13 +45,13 @@ export function translateKnownPurpose(text: string): string | undefined {
   if (translations.every(Boolean)) return translations.join(", ");
 }
 
-export function purposeLanguage(text: string, page: string) {
+export function labelLanguage(text: string, page: string) {
   if (!text || /[가-힣]/.test(text)) return;
   if (/[ぁ-んァ-ヴ]/.test(text)) return "ja";
   if (/\p{Script=Han}/u.test(text)) {
     if (/[ぁ-んァ-ヴ]|効能|効果|適応症|用量・用法/.test(page)) return "ja";
-    return /[應藥證緩膚癢濕療]/.test(page) ? "zh-Hant" : "zh";
+    return /[應藥證緩膚癢濕療產稱護體劑]/.test(page) ? "zh-Hant" : "zh";
   }
-  if (/[ăâđêôơưạ-ỹàáèéìíòóùúỳý]/iu.test(text) || /c[oô]ng\s+d[uụ]ng|ch[iỉ]\s+[dđ][iị]nh|tác\s+dụng/iu.test(page)) return "vi";
+  if (/[ăâđêôơưạ-ỹàáèéìíòóùúỳý]/iu.test(text) || /c[oô]ng\s+d[uụ]ng|ch[iỉ]\s+[dđ][iị]nh|tác\s+dụng|tên\s+(?:sản\s+phẩm|thuốc)/iu.test(page)) return "vi";
   if (/^[\x20-\x7e\s]+$/.test(text) && /[a-z]{2}/i.test(text)) return "en";
 }

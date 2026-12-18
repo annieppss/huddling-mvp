@@ -16,6 +16,9 @@ export function CardSummary({ card }: { card: MedicineCardFields }) {
       <h2 className="[overflow-wrap:anywhere] text-xl font-bold">
         <FieldValue value={displayFields[0].value} />
       </h2>
+      {card.originalName && (
+        <p className="text-sm text-muted [overflow-wrap:anywhere]">원문 · {card.originalName}</p>
+      )}
       <dl className="space-y-4">
         {displayFields.slice(1, 3).map(({ label, value }) => (
           <div key={label}>

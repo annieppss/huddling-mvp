@@ -10,6 +10,7 @@ import type {
   SavedCard,
 } from "@/app/cards/card.types";
 import { getAuthenticatedClient } from "@/app/cards/supabase.client";
+import { formatProductTitle, readProductTitle } from "@/app/cards/product-title";
 
 // Supabase storage: card text lives in a table, photos in a private bucket.
 // Row level security (see supabase/migrations) limits every request to the
@@ -72,7 +73,7 @@ const photoCache = new Map<string, Blob>();
 
 function toFieldColumns(fields: MedicineCardFields) {
   return {
-    name: fields.name,
+    name: formatProductTitle(fields.name, fields.originalName),
     purpose: fields.purpose,
     instructions: fields.instructions,
     expiry_date: fields.expiryDate || null,
@@ -100,7 +101,7 @@ function toCard(row: CardRow): SavedCard {
     photo,
     backPhoto,
     extraPhoto,
-    name: row.name,
+    ...readProductTitle(row.name),
     purpose: row.purpose,
     instructions: row.instructions,
     category: row.category,

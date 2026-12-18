@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LabelReadings } from "@/app/cards/parse-label";
-import { purposeLanguage, translateKnownPurpose } from "@/app/cards/translate-purpose";
+import { labelLanguage, translateKnownPurpose } from "@/app/cards/translate-purpose";
+import { translateKnownName, validNameTranslation } from "@/app/cards/translate-product-name";
 
 type Pair = { sourceLanguage: string; targetLanguage: "ko" };
 type TranslatorAPI = {
@@ -17,12 +18,12 @@ type Result = { reading: Reading } & (
   | { status: "unavailable" | "pending" }
 );
 
-export function usePurposeTranslation(reading: Reading | undefined, page: string) {
+export function useLabelTranslation(field: "name" | "purpose", reading: Reading | undefined, page: string) {
   const [result, setResult] = useState<Result>();
   const [original, setOriginal] = useState<Reading>();
   const text = reading?.value ?? "";
-  const known = translateKnownPurpose(text);
-  const language = purposeLanguage(text, page);
+  const known = field === "name" ? translateKnownName(text) : translateKnownPurpose(text);
+  const language = labelLanguage(text, page);
 
   useEffect(() => {
     const api = (globalThis as { Translator?: TranslatorAPI }).Translator;
@@ -43,7 +44,8 @@ export function usePurposeTranslation(reading: Reading | undefined, page: string
         try {
           if (signal.aborted) return;
           const translated = (await translator.translate(text)).trim();
-          if (/[가-힣]/.test(translated)) publish({ reading, status: "ready", text: translated });
+          const valid = field === "name" ? validNameTranslation(text, translated) : /[가-힣]/.test(translated);
+          if (valid) publish({ reading, status: "ready", text: translated });
           else unavailable();
         } finally {
           translator.destroy();
@@ -65,13 +67,14 @@ export function usePurposeTranslation(reading: Reading | undefined, page: string
     }
     void check(api, reading);
     return () => controller.abort();
-  }, [reading, language, text, known]);
+  }, [field, reading, language, text, known]);
 
   if (!reading || (!known && !language)) return;
   const current = result?.reading === reading ? result : undefined;
   const korean = known ?? (current?.status === "ready" ? current.text : undefined);
   const showKorean = !!korean && original !== reading;
   return {
+    language,
     translated: showKorean ? korean : undefined,
     comparison: showKorean ? text : korean,
     toggle: () => setOriginal(showKorean ? reading : undefined),

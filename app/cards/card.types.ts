@@ -24,6 +24,7 @@ export interface MedicineCard {
   id: string;
   photo: Blob;
   name: string;
+  originalName?: string;
   purpose: string;
   instructions: string;
   category: (typeof CARD_CATEGORIES)[number];
@@ -53,7 +54,7 @@ export function cardPhotos(card: SavedCard): PhotoSource[] {
 
 export type MedicineCardFields = Pick<
   MedicineCard,
-  "name" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
+  "name" | "originalName" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
 >;
 
 export function isExportableCategory(category: MedicineCard["category"]) {

@@ -12,4 +12,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - 시각 기준은 [확정한 9가지 선택](docs/design.md)과 [DESIGN.md](DESIGN.md)를 따른다. `apple-design`은 제스처와 전환을 검토할 때만 참고한다. 첫 적용 범위는 유통기한 달력이다.
 - 달력 변경은 [검증 절차](docs/design-harness.md)에 따라 `npm run lint`, `npm run test:scan`, `npm run test:calendar`로 확인한다. 자동 검사와 실제 기기 검수 결과를 구분해 보고한다.
-- OCR·용도 번역은 [CLAUDE.md](CLAUDE.md)의 현재 규칙을 따른다. 사진에서 읽은 후보를 확인하고 수정할 수 있어야 한다.
+- OCR·제품명·용도 번역은 [CLAUDE.md](CLAUDE.md)의 현재 규칙을 따른다. 사진에서 읽은 후보를 확인하고 수정할 수 있어야 한다.

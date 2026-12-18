@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseLabel, readExpiry } from "../app/cards/parse-label.ts";
 
-import { purposeLanguage, translateKnownPurpose } from "../app/cards/translate-purpose.ts";
+import { labelLanguage, translateKnownPurpose } from "../app/cards/translate-purpose.ts";
+import { translateKnownName, validNameTranslation } from "../app/cards/translate-product-name.ts";
+import { formatProductTitle, readProductTitle } from "../app/cards/product-title.ts";
 
 function line(text, y = 0, x = 0, width = 240, height = 36, score = 0.99) {
   return { text, score, poly: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]] };
@@ -30,6 +32,46 @@ test("separates adjacent labels on a sloped package", () => {
   assert.equal(result.purpose.value, "保湿");
   assert.equal(result.instructions.value, "説明書をご確認ください。");
   assert.equal(result.expiryDate.value, "2027-12-23");
+});
+
+test("finds an unlabelled Japanese product and size on any photo, even behind a brand", () => {
+  const front = [line("SANA")];
+  const back = [
+    line("サナ　なめらか本舗リンクルアイクリーム　N　20g", 0, 0, 490, 32, 0.929),
+    line("株式会社ノエビア", 40),
+    line("お肌に異常が生じていないかよく注意して使用", 80),
+  ];
+  for (const [index, pages] of [[0, [back]], [1, [front, back]], [2, [front, front, back]]]) {
+    assert.deepEqual(parseLabel(pages), {
+      name: { value: "サナ なめらか本舗リンクルアイクリーム N 20g", index },
+    });
+  }
+  const lotion = [line("みどり 保湿化粧水 150mL")];
+  assert.equal(parseLabel([[], lotion]).name.value, "みどり 保湿化粧水 150mL");
+  assert.deepEqual(parseLabel([front, lotion, back]), {});
+  assert.equal(parseLabel([back, [line("販売名：テスト")]]).name.value, "テスト");
+});
+
+test("marks a vertical category with one nearby logo as partial and never invents directions", () => {
+  const kind = line("イジングクアアイクリーム", 410, 640, 78, 340, 0.95);
+  const logo = line("SANA", 946, 743, 98, 40, 0.887);
+  const front = [kind, line("豆乳発酵液（保湿成分）", 530, 790, 40, 160), logo];
+  assert.deepEqual(parseLabel([front]), { name: { value: "SANA アイクリーム", index: 0, partial: true } });
+  assert.deepEqual(parseLabel([[kind], [logo]]), {});
+  assert.deepEqual(parseLabel([[kind, { ...logo, score: 0.6 }]]), {});
+  assert.deepEqual(parseLabel([[kind, { ...logo, text: "LOT" }]]), {});
+  assert.deepEqual(parseLabel([[kind, line("SANA", 946, 0, 98, 40, 0.887)]]), {});
+  const back = [line("テスト アイクリーム 20g")];
+  assert.deepEqual(parseLabel([front, back]), { name: { value: "テスト アイクリーム 20g", index: 1 } });
+});
+
+test("does not promote unrelated text, detached field values or doubtful package titles", () => {
+  for (const text of ["お肌に使うクリーム 20g", "株式会社テストクリーム 20g", "成分 乳液 120ml", "アイクリーム", "内容量 20g", "お客様相談室0120-081-937"]) {
+    assert.deepEqual(parseLabel([[], [line(text)]]), {});
+  }
+  const title = "テスト アイクリーム N 20g";
+  assert.deepEqual(parseLabel([[], [line(title, 0, 0, 390, 30, 0.86)]]), {});
+  assert.deepEqual(parseLabel([[line("用途"), line(title, 40)]]), { purpose: { value: title, index: 0 } });
 });
 
 test("rejects ambiguous dates, MFG/EXP pairs and incomplete dates", () => {
@@ -61,6 +103,45 @@ test("does not turn an address, ingredients or uncertain print into a product", 
   assert.deepEqual(parseLabel([[line("Adapalene"),line("CREAM", 70, 0, 220, 60),line("Indications, Dosage and Administration, Contra-Indications", 160)]]), {});
 });
 
+test("translates product names from Japanese, English, Chinese and Vietnamese without inventing uses", () => {
+  for (const [label, original, translation] of [
+    ["販売名", "サナ なめらか本舗リンクルアイクリーム N 20g", "사나 나메라카혼포 링클 아이크림 N 20g"],
+    ["製品名", "ＳＡＮＡ　アイクリーム", "사나 아이크림"],
+    ["Product name", "Differin Cream 0.1% 30 g", "디페린 크림 0.1% 30 g"],
+    ["Product name", "PAIR ACNE CREAM W", "페어 아크네 크림 W"],
+    ["Product name", "Angel HAND CREAM 50mL", "Angel 핸드크림 50mL"],
+    ["产品名称", "保湿霜 40g", "보습 크림 40g"],
+    ["產品名稱", "護手霜", "핸드크림"],
+    ["Tên sản phẩm", "Kem dưỡng da tay 30ml", "핸드크림 30ml"],
+    ["Tên sản phẩm", "Kem dưỡng mắt", "아이크림"],
+  ]) {
+    const result = parseLabel([[line(label + ": " + original)]]);
+    assert.deepEqual(result, { name: { value: original, index: 0 } });
+    assert.equal(translateKnownName(result.name.value), translation);
+  }
+  for (const name of ["모약 크림 10g", "Angel", "Cremex", "Sanalite", ""]) {
+    assert.equal(translateKnownName(name), undefined);
+  }
+});
+
+test("rejects changes to product strengths, variants or amounts from a device translator", () => {
+  const source = "Sample N 0.1% 30g";
+  assert.equal(validNameTranslation(source, "샘플 N 0.1% 30 g"), true);
+  for (const value of ["샘플 0.1% 30g", "샘플 N 1% 30g", "샘플 N 0.1% 30mg", "샘플 N 0.1% 30g\n추가", source]) {
+    assert.equal(validNameTranslation(source, value), false);
+  }
+});
+
+test("round-trips bilingual product titles without changing legacy names or exporting the original", () => {
+  const card = { name: "사나 아이크림", originalName: "SANA アイクリーム" };
+  assert.deepEqual(readProductTitle(formatProductTitle(card.name, card.originalName)), card);
+  for (const name of ["", "임의 · 이름", "이름 (원문)", "기존\n여러 줄"]) {
+    assert.deepEqual(readProductTitle(formatProductTitle(name)), { name });
+  }
+  assert.equal(formatProductTitle("", card.originalName), "");
+  assert.equal(formatProductTitle(card.name, card.name), card.name);
+});
+
 test("translates complete labelled purposes while preserving Japanese, Vietnamese, Chinese and English OCR", () => {
   for (const [label, original, translation, lang] of [
     ["効能・効果", "吹き出物、ニキビ", "뾰루지, 여드름", "ja"],
@@ -77,7 +158,7 @@ test("translates complete labelled purposes while preserving Japanese, Vietnames
     const text = label + ": " + original;
     const reading = parseLabel([[line(text)]]);
     assert.equal(reading.purpose?.value, original, label);
-    assert.equal(purposeLanguage(original, text), lang);
+    assert.equal(labelLanguage(original, text), lang);
     assert.equal(translateKnownPurpose(original), translation);
   }
 });
@@ -89,7 +170,7 @@ test("doesn't translate fragments, infer purpose from a brand, or turn warnings 
   for (const text of ["Tác dụng phụ: Đau đầu", "Chống chỉ định: Đau đầu", "禁忌：头痛", "Cảnh báo: Ho", "Product Name: Hand care", "Differin", "Ingredients: Adapalene"]) {
     assert.equal(parseLabel([[line(text)]]).purpose, undefined, text);
   }
-  assert.equal(purposeLanguage("보습", "보습"), undefined);
+  assert.equal(labelLanguage("보습", "보습"), undefined);
   assert.equal(parseLabel([[line("用途"), line("手部保湿", 51, 0, 310, 48)]]).name, undefined);
   assert.equal(parseLabel([[line("Uses: Acne")], [line("Purpose: Pain relief")]]).purpose, undefined);
 });

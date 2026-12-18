@@ -1,7 +1,10 @@
 import type { OcrResultItem } from "@paddleocr/paddleocr-js";
 
 export type ScanField = "name" | "purpose" | "instructions" | "expiryDate";
-export type LabelReadings = Partial<Record<ScanField, { value: string; index: number }>>;
+type Reading = { value: string; index: number };
+export type LabelReadings = Partial<Record<ScanField, Reading>> & {
+  name?: Reading & { partial?: boolean };
+};
 
 // Only transcribe labelled fields. Do not infer a use, dosage, classification
 // or expiry from a brand, an ingredient, a manufacturing date or a batch number.
@@ -96,6 +99,36 @@ function plausibleName(text: string) {
     && !/^(?:\d+\s*(?:g|ml|mg|정)|약국|일반의약품|전문의약품|제?\d+류|第?\d+類|医薬品|cream|gel|ointment|tablet[s]?|capsule[s]?|syrup|rx|usp|net\s*wt|made in\b|drug facts|active ingredient|external use|keep out)/iu.test(text);
 }
 
+// Japanese cosmetics often print the full product line without a heading
+// above the manufacturer on the back. Require a category and size together.
+function packageTitle(item: OcrResultItem) {
+  const value = item.text.normalize("NFKC").trim().replace(/\s+/g, " ");
+  if (item.score < 0.9 || !plausibleName(value)) return;
+  if (!/^[\p{Script=Han}ぁ-んァ-ヶーA-Za-z0-9・ -]{2,36}(?:クリーム|ローション|美容液|乳液|化粧水|バーム|ジェル)(?: *[A-Za-z]\d?)? *\d{1,4}(?:\.\d+)? *(?:g|ml)$/iu.test(value)) return;
+  if (/使用|注意|配合|成分|容量|内容量|場合|目安|ください|あたり|当たり|[をに]/u.test(value)) return;
+  return value;
+}
+
+// Vertical type can lose part of a product line. Only pair a legible
+// category with a single nearby wordmark on the same front photo.
+function partialFrontName(front: OcrResultItem[]) {
+  const marks = front.filter(item => item.score >= 0.88 && /^[A-Z]{3,12}$/.test(item.text)
+    && plausibleName(item.text) && !/^(?:NET|OPEN|JAPAN|MADE|CODE|STOP|PUSH|CAP|NEW|SPF|PAO)$/.test(item.text));
+  if (marks.length !== 1) return;
+  const mark = box(marks[0]);
+  const kinds = new Set<string>();
+  for (const item of front) {
+    const kind = item.text.match(/(?:アイ|ハンド|フェイス|ボディ|リップ)クリーム$/u)?.[0];
+    if (!kind || item.score < 0.94 || !/^[ァ-ヶー ]+$/u.test(item.text)) continue;
+    const column = box(item);
+    const gap = mark.top - (column.top + column.height);
+    const width = mark.right - mark.left;
+    if (column.height > 2 * (column.right - column.left) && gap >= 0 && gap < column.height
+      && column.right >= mark.left - width && column.left <= mark.right + width) kinds.add(kind);
+  }
+  if (kinds.size === 1) return marks[0].text + " " + [...kinds][0];
+}
+
 function prominentName(front: OcrResultItem[]) {
   // A clearly prominent, short title on the front may be a brand. Never
   // promote arbitrary lines on the back of the box to the product name.
@@ -149,8 +182,22 @@ export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
     delete result.instructions;
   }
   if (!result.name && !conflicts.has("name")) {
-    const title = prominentName((pages[0] ?? []).filter(line => !fieldLines.has(line)));
-    if (title) result.name = { value: title, index: 0 };
+    const titles = new Map<string, Reading>();
+    for (const [index, page] of pages.entries()) {
+      for (const line of page) {
+        if (fieldLines.has(line)) continue;
+        const value = packageTitle(line);
+        if (value) titles.set(value.replace(/\s/g, ""), { value, index });
+      }
+    }
+    if (titles.size === 1) {
+      result.name = titles.values().next().value;
+    } else if (!titles.size) {
+      const front = (pages[0] ?? []).filter(line => !fieldLines.has(line));
+      const partial = partialFrontName(front);
+      const title = partial ?? prominentName(front);
+      if (title) result.name = partial ? { value: title, index: 0, partial: true } : { value: title, index: 0 };
+    }
   }
   return result;
 }
