@@ -6,7 +6,8 @@ import { CardSummary } from "@/app/cards/card-summary";
 import { useState } from "react";
 import { ExampleExport } from "@/app/cards/[id]/card-export";
 import { PHOTO_LABELS, type MedicineCardFields } from "@/app/cards/card.types";
-import { EXAMPLE_FIELDS, EXAMPLE_PHOTOS } from "@/app/cards/example-card";
+import { EXAMPLE_PHOTOS } from "@/app/cards/example-card";
+import { ScanDemo } from "@/app/demo/scan-demo";
 
 export function ExamplePhoto({ width }: { width: number }) {
   return <Image src={EXAMPLE_PHOTOS[0]} alt="" width={width} height={Math.round(width * 3 / 5)} className="rounded-xl" unoptimized />;
@@ -18,7 +19,7 @@ export function ExampleButton({ onClick }: { onClick: () => void }) {
       <span className="example-thumb"><ExamplePhoto width={80} /></span>
       <span className="flex-1">
         <strong className="block">예시 모약기록 보기</strong>
-        <span className="mt-1 block text-sm">내 약장에 저장되지 않아요.</span>
+        <span className="mt-1 block text-sm">스캔부터 카드 꾸미기까지</span>
       </span>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <path d="m8 5 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -33,8 +34,35 @@ function openExample(dialog: HTMLDialogElement | null) {
   return () => dialog.close();
 }
 
+export function ExampleScan({ onBack, onStart }: { onBack: () => void; onStart: () => void }) {
+  return (
+    <dialog
+      ref={openExample}
+      className="example-detail m-auto h-dvh max-h-none w-full max-w-[948px] bg-background px-5 break-keep text-foreground backdrop:bg-background"
+      aria-label="예시 모약기록"
+      onCancel={event => { if (event.target === event.currentTarget) onBack(); }}
+    >
+      <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between bg-background md:min-h-20">
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 font-semibold" onClick={onBack}>
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none">
+            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          뒤로 가기
+        </button>
+        <span className="chip bg-tint text-brand-ink">예시 모약기록</span>
+      </header>
+      <ScanDemo>
+        <Link href="/cards/new" prefetch={false} onClick={onStart}
+          className="btn-secondary order-first grow px-2">
+          내 기록 시작하기
+        </Link>
+      </ScanDemo>
+    </dialog>
+  );
+}
+
 export function ExampleRecord({ trial, onBack, onStart }: {
-  trial?: MedicineCardFields;
+  trial: MedicineCardFields;
   onBack: () => void;
   onStart?: () => void;
 }) {
@@ -71,7 +99,7 @@ export function ExampleRecord({ trial, onBack, onStart }: {
           </button>
           <header>
             <div className="flex items-center gap-3">
-              <h1 id="example-title" className="text-2xl font-bold">{trial ? "내 기록 미리보기" : "예시 모약기록"}</h1>
+              <h1 id="example-title" className="text-2xl font-bold">내 기록 미리보기</h1>
               <span className="chip">체험용</span>
             </div>
             <p className="mt-2 text-sm text-muted">카드를 꾸며도 내 약장에 저장되지 않아요.</p>
@@ -90,13 +118,13 @@ export function ExampleRecord({ trial, onBack, onStart }: {
               ))}
             </div>
           </div>
-          <CardSummary card={trial ?? EXAMPLE_FIELDS} />
+          <CardSummary card={trial} />
           <footer className="sticky bottom-0 mt-auto border-t border-line-subtle bg-background pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {photo === "failed" && <p role="alert" className="mb-2 text-sm text-danger">사진을 불러오지 못했어요. 꾸미기를 다시 눌러 주세요.</p>}
             <div className="flex gap-2 text-sm min-[370px]:text-base">
-              <Link href={trial ? "/cards" : "/cards/new"} replace={!!trial} prefetch={false} onClick={onStart}
+              <Link href="/cards" replace prefetch={false} onClick={onStart}
                 className="btn-secondary grow px-2">
-                {trial ? "체험 끝내기" : "내 기록 시작하기"}
+                체험 끝내기
               </Link>
               <button type="button" className="btn-primary grow gap-1.5 px-2" aria-haspopup="dialog"
                 aria-disabled={photo === "loading"} onClick={openDesigner}>

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExampleExport } from "@/app/cards/[id]/card-export";
 import { PHOTO_LABELS } from "@/app/cards/card.types";
 import { EXAMPLE_FIELDS, EXAMPLE_PHOTOS } from "@/app/cards/example-card";
@@ -10,11 +10,11 @@ import { useLabelScan } from "@/app/cards/use-label-scan";
 import { translateKnownName } from "@/app/cards/translate-product-name";
 import "./demo.css";
 
-export function ScanDemo() {
+export function ScanDemo({ children }: { children?: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   // The App Router can hide a route without discarding its client state.
   useEffect(() => () => setAttempt(previous => previous + 1), []);
-  return <Attempt key={attempt} retry={() => setAttempt(previous => previous + 1)} />;
+  return <Attempt key={attempt} retry={() => setAttempt(previous => previous + 1)}>{children}</Attempt>;
 }
 
 async function loadPhoto(url: string, signal: AbortSignal) {
@@ -25,7 +25,7 @@ async function loadPhoto(url: string, signal: AbortSignal) {
   return response.blob();
 }
 
-function Attempt({ retry }: { retry: () => void }) {
+function Attempt({ retry, children }: { retry: () => void; children?: ReactNode }) {
   const [photos, setPhotos] = useState<Blob[]>();
   const [skipped, setSkipped] = useState(false);
   const [selected, select] = useState<number>();
@@ -88,7 +88,7 @@ function Attempt({ retry }: { retry: () => void }) {
           </div>
         </div>
         {result && photos?.[0] ? (
-          <Review photo={photos[0]} original={result.originalName} korean={result.name} />
+          <Review photo={photos[0]} original={result.originalName} korean={result.name}>{children}</Review>
         ) : (
           <div className="space-y-4 md:my-auto">
             <div className="rounded-2xl bg-tint p-5">
@@ -110,14 +110,26 @@ function Attempt({ retry }: { retry: () => void }) {
   );
 }
 
-function Review({ photo, original, korean }: { photo: Blob; original: string; korean: string }) {
+function Review({ photo, original, korean, children }: {
+  photo: Blob;
+  original: string;
+  korean: string;
+  children?: ReactNode;
+}) {
   const [name, setName] = useState(korean);
   const [purpose, setPurpose] = useState<string>(EXAMPLE_FIELDS.purpose);
   const [editing, setEditing] = useState(false);
   const useOriginal = name === original;
+  const review = useRef<HTMLDivElement>(null);
+  const inCabinet = Boolean(children);
+
+  useEffect(() => {
+    // On short screens, reveal the translated fields once the scan finishes.
+    if (inCabinet) review.current?.scrollIntoView({ block: "nearest" });
+  }, [inCabinet]);
 
   return (
-    <div className="space-y-4">
+    <div ref={review} className="space-y-4">
       <div className="rounded-2xl bg-tint px-4 py-3">
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold text-brand-ink">일본어 원문</span>
@@ -137,16 +149,21 @@ function Review({ photo, original, korean }: { photo: Blob; original: string; ko
         용도 <span className="text-sm font-medium text-muted">· 예시 메모</span>
         <input className="field font-medium" value={purpose} onChange={event => setPurpose(event.target.value)} />
       </label>
-      <div className="pt-1">
-        <button type="button" className="btn-primary w-full gap-2" aria-haspopup="dialog" onClick={() => setEditing(true)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <div className={inCabinet
+        ? "sticky bottom-0 flex gap-2 border-t border-line-subtle bg-background pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm min-[370px]:text-base"
+        : "pt-1"}>
+        <button type="button" className={inCabinet ? "btn-primary grow gap-1.5 px-2" : "btn-primary w-full gap-2"}
+          aria-haspopup="dialog" onClick={() => setEditing(true)}>
+          <svg width="20" height="20" className={inCabinet ? "max-[359px]:hidden" : undefined} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
             <path d="m10 4 2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM19 1v7m-3-4h6" />
           </svg>
           공유 카드 꾸미기
         </button>
-        <Link href="/cards" prefetch={false} className="mt-1 flex min-h-11 items-center justify-center font-semibold text-muted">
-          내 약장 시작하기
-        </Link>
+        {children ?? (
+          <Link href="/cards" prefetch={false} className="mt-1 flex min-h-11 items-center justify-center font-semibold text-muted">
+            내 약장 시작하기
+          </Link>
+        )}
       </div>
       {editing && <ExampleExport photo={photo} label={{ name, purpose }} onDismiss={() => setEditing(false)} />}
     </div>

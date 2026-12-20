@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { CardExport } from "@/app/cards/[id]/card-export";
 import { getMedicineCard, listMedicineCards } from "@/app/cards/card.store";
 import { CabinetGuide, isFirstCabinetVisit, useCabinetGuide } from "@/app/cards/cabinet-guide";
-import { ExampleButton, ExampleRecord } from "@/app/cards/example-record";
+import { ExampleButton, ExampleScan } from "@/app/cards/example-record";
 import { CabinetProfile } from "@/app/cards/cabinet-profile";
 import { CabinetFeedback } from "@/app/cards/cabinet-feedback";
 import { feedbackOnArrival, type FeedbackView } from "@/app/cards/feedback.store";
@@ -157,7 +157,7 @@ export function CardList() {
           onCardChange={next => updateCard(selected.id, next)} />
       )}
       {example ? (
-        <ExampleRecord
+        <ExampleScan
           onBack={() => { setExample(false); setActive(false); }}
           onStart={() => setExample(false)}
         />
