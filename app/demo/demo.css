@@ -1,0 +1,12 @@
+.demo-beam {
+  position: absolute;
+  inset: 12% 0 auto;
+  height: 2px;
+  background: var(--color-brand);
+  box-shadow: 0 0 12px 2px #ff6f0f99, 0 -10px 28px 8px #ff6f0f55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-beam { animation: demo-read 1.45s ease-in-out infinite alternate; }
+  @keyframes demo-read { to { top: 87%; } }
+}

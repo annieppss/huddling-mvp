@@ -61,6 +61,21 @@ function StartLink() {
   );
 }
 
+function LandingActions({ hero = false }: { hero?: boolean }) {
+  return (
+    <div className={`flex flex-wrap items-center justify-center gap-2 max-[350px]:text-sm md:gap-3 ${hero ? "md:justify-start" : ""}`}>
+      <StartLink />
+      <Link href="/demo" prefetch={false} className="btn-secondary gap-1.5 px-2 min-[390px]:px-4">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="max-[369px]:hidden">
+          <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3m0-4h18" />
+        </svg>
+        예시 체험하기
+      </Link>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   return (
     <main className="break-keep">
@@ -86,15 +101,7 @@ export default function LandingPage() {
               사진을 올려 제품명을 한국어로 확인하고,<br />
               {" "}필요할 때 내 약장에서 다시 찾아보세요.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 max-[350px]:text-sm md:justify-start md:gap-3">
-              <StartLink />
-              <a href="#how-to" className="btn-secondary gap-1 px-2 min-[390px]:px-4">
-                스캔 예시 보기
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none">
-                  <path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </a>
-            </div>
+            <LandingActions hero />
           </div>
         </div>
       </section>
@@ -116,7 +123,7 @@ export default function LandingPage() {
 
       <section className="bg-tint px-5 py-16 text-center md:py-20">
         <h2 className="landing-heading mb-6 font-extrabold">내 약장에 첫 사진을 남겨볼까요?</h2>
-        <StartLink />
+        <LandingActions />
       </section>
     </main>
   );

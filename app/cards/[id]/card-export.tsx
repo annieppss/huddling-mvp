@@ -58,14 +58,17 @@ export function CardExport(props: StoredExport) {
 }
 
 // Practice edits and evidence live only for the lifetime of this dialog.
-export function ExampleExport({ trial, photo, onDismiss }: {
+export function ExampleExport({ trial, label, photo, onDismiss }: {
   trial?: MedicineCardFields;
+  label?: Pick<MedicineCardFields, "name" | "purpose">;
   photo: Blob;
   onDismiss: () => void;
 }) {
   const [card, setCard] = useState<SavedCard>(() => ({
     id: "example", createdAt: 0, photo,
     ...(trial ?? EXAMPLE_FIELDS),
+    name: trial?.name ?? label?.name ?? EXAMPLE_FIELDS.name,
+    purpose: trial?.purpose ?? label?.purpose ?? EXAMPLE_FIELDS.purpose,
     classificationEvidence: trial ? undefined : "제품 포장의 표시",
   }));
   return <ExportPanel example card={card} photo={photo} onDismiss={onDismiss}
