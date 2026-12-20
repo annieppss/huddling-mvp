@@ -6,7 +6,7 @@ import { LandingPhone } from "@/app/landing/landing-phone";
 import "./landing/landing.css";
 
 const title = "이게모약? · 사진으로 남기는 내 약장";
-const description = "선물 받은 약의 이름과 쓰는 법을 사진과 함께 기록하고, 필요할 때 내 약장에서 다시 찾아보세요.";
+const description = "사진을 올려 제품명을 한국어로 확인하고, 필요할 때 내 약장에서 다시 찾아보세요.";
 const site = "https://huddling-mvp-igemwoyak.vercel.app";
 
 export const metadata: Metadata = {
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
 const features = [
   {
     role: "선물 받은 분께",
-    heading: "사진 한 장으로 시작해요",
-    lines: ["제품 이름이 기억나지 않아도 괜찮아요.", "사진만 먼저 내 약장에 남겨 두세요."],
-    frames: ["start", "photo", "saved"],
+    heading: "일본어 제품명도 한국어로",
+    lines: ["포장 앞뒷면에서 제품명을 읽어 줘요.", "원문을 보며 번역된 이름을 고칠 수 있어요."],
+    frames: "scan",
   },
   {
     role: "약을 다시 찾는 분께",
@@ -48,7 +48,7 @@ function StartLink() {
     <Link
       href="/cards"
       prefetch={false}
-      className="btn-primary gap-2 bg-foreground px-3 hover:bg-muted active:bg-muted min-[360px]:gap-3 min-[360px]:px-6"
+      className="btn-primary gap-2 bg-foreground px-3 hover:bg-muted active:bg-muted min-[390px]:gap-3 min-[390px]:px-6"
     >
       내 약장 시작하기
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none">
@@ -80,13 +80,13 @@ export default function LandingPage() {
               선물 받은 이 약,<br />어디에 쓰더라?
             </h1>
             <p className="mt-4 mb-6 font-medium text-muted lg:mt-6 lg:mb-8 lg:text-lg">
-              약 이름과 쓰는 법을 사진과 함께 직접 적고,<br className="hidden min-[350px]:block" />
+              사진을 올려 제품명을 한국어로 확인하고,<br />
               {" "}필요할 때 내 약장에서 다시 찾아보세요.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start md:gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 max-[350px]:text-sm md:justify-start md:gap-3">
               <StartLink />
-              <a href="#how-to" className="btn-secondary gap-1 px-2 min-[360px]:px-4">
-                사용법 보기
+              <a href="#how-to" className="btn-secondary gap-1 px-2 min-[390px]:px-4">
+                스캔 예시 보기
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none">
                   <path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

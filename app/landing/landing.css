@@ -28,7 +28,7 @@
   }
 }
 
-/* Window onto the first two thirds of a phone. Screens are example captures only. */
+/* Window onto the first two thirds of a phone. */
 .landing-phone {
   width: 78%;
   border-width: 7px 7px 0;
@@ -41,7 +41,6 @@
   animation-name: landing-press;
 }
 
-.landing-tap[data-target="start"] { left: 16%; top: 44%; }
 .landing-tap[data-target="find"] { left: 26%; top: 32%; }
 .landing-tap[data-target="evidence"] { left: 76%; top: 52%; }
 
@@ -49,19 +48,19 @@
 .landing-frame:nth-child(2) { animation-name: landing-during; }
 .landing-frame:nth-child(3) { animation-name: landing-after; }
 
-/* Six percent of the five-second loop is 300 ms. The last frame is the static fallback. */
-.landing-phone[data-static="false"] :is(.landing-frame, .landing-tap) {
-  animation-duration: 5000ms;
+/* All parts of each demo share the phone's pause and reduced-motion controls. */
+.landing-phone[data-static="false"] :is(.landing-frame, .landing-tap, .scan-example *) {
+  animation-duration: var(--demo-duration, 5000ms);
   animation-iteration-count: infinite;
   animation-play-state: paused;
   animation-timing-function: ease-in-out;
 }
 
-.landing-phone[data-playing="true"] :is(.landing-frame, .landing-tap) {
+.landing-phone[data-playing="true"] :is(.landing-frame, .landing-tap, .scan-example *) {
   animation-play-state: running;
 }
 
-.landing-phone[data-static="true"] :is(.landing-frame, .landing-tap) {
+.landing-phone[data-static="true"] :is(.landing-frame, .landing-tap, .scan-example *) {
   animation: none;
 }
 
@@ -80,4 +79,85 @@
 @keyframes landing-after {
   0%, 51%, 100% { opacity: 0; }
   57%, 94% { opacity: 1; }
+}
+
+.scan-example {
+  --demo-duration: 7000ms;
+  container-type: inline-size;
+  margin-inline: 5%;
+  line-height: 1.4;
+}
+
+.scan-step {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+
+.scan-reading, .scan-translating, .scan-back, .scan-highlight, .scan-beam {
+  opacity: 0;
+}
+
+.scan-reading { animation-name: scan-reading; }
+.scan-translating { animation-name: scan-translating; }
+.scan-done { animation-name: scan-done; }
+.scan-back { animation-name: scan-back; }
+.scan-highlight {
+  box-shadow: 0 0 0 100cqw rgb(0 0 0 / 22%);
+  animation-name: scan-highlight;
+}
+
+.scan-beam {
+  animation-name: scan-beam;
+}
+
+.scan-beam::after {
+  content: "";
+  display: block;
+  height: 2px;
+  background: var(--color-brand);
+  box-shadow: 0 0 8px 2px var(--color-brand);
+}
+
+.scan-field {
+  background:
+    linear-gradient(var(--color-chip) 0 0) left 0.25em / 58% 0.9em no-repeat,
+    linear-gradient(var(--color-chip) 0 0) left 1.65em / 85% 0.9em no-repeat;
+}
+.scan-original { background: var(--background); animation-name: scan-original; }
+.scan-result { background: var(--color-tint); animation-name: scan-result; }
+
+/* Front, printed name on the back, original, then a three-second hold on the translation. */
+@keyframes scan-reading {
+  0%, 34%, 100% { opacity: 1; }
+  37%, 97% { opacity: 0; }
+}
+@keyframes scan-translating {
+  0%, 37%, 55%, 100% { opacity: 0; }
+  40%, 52% { opacity: 1; }
+}
+@keyframes scan-done {
+  0%, 55%, 100% { opacity: 0; }
+  58%, 97% { opacity: 1; }
+}
+@keyframes scan-back {
+  0%, 16%, 60%, 100% { opacity: 0; }
+  20%, 56% { opacity: 1; }
+}
+@keyframes scan-beam {
+  0%, 20%, 100% { opacity: 0; transform: translateY(0); }
+  3%, 13%, 23%, 32% { opacity: 1; }
+  16% { opacity: 0; transform: translateY(100%); }
+  35% { opacity: 0; transform: translateY(57%); }
+}
+@keyframes scan-highlight {
+  0%, 32%, 56%, 100% { opacity: 0; }
+  36%, 52% { opacity: 1; }
+}
+@keyframes scan-original {
+  0%, 34%, 100% { opacity: 0; }
+  38%, 96% { opacity: 1; }
+}
+@keyframes scan-result {
+  0%, 54%, 100% { opacity: 0; }
+  58%, 96% { opacity: 1; }
 }

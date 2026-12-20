@@ -3,9 +3,10 @@
 import Image from "next/image";
 import { useInView } from "motion/react";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { ScanExample } from "./scan-example";
 
 interface LandingPhoneProps {
-  frames: readonly [string, string, string];
+  frames: "scan" | readonly [string, string, string];
   label: string;
 }
 
@@ -19,7 +20,7 @@ function subscribeToMotion(onChange: () => void) {
 
 export function LandingPhone({ frames, label }: LandingPhoneProps) {
   const phone = useRef<HTMLDivElement>(null);
-  const visible = useInView(phone, { amount: "some" });
+  const visible = useInView(phone, { margin: frames === "scan" ? "0px 0px -160px" : "0px" });
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => window.matchMedia(motionPreference).matches,
@@ -33,24 +34,30 @@ export function LandingPhone({ frames, label }: LandingPhoneProps) {
     <div className="relative mx-auto w-full max-w-[376px]">
       <div
         ref={phone}
-        aria-hidden="true"
+        aria-hidden={frames !== "scan"}
         className="landing-phone mx-auto overflow-hidden border-foreground bg-background"
         data-static={showStill}
         data-playing={visible && !paused}
       >
         <div className="mx-auto my-2 h-5 w-20 rounded-full bg-foreground" />
         <div className="relative aspect-[3/4] overflow-hidden">
-          {frames.map((frame) => (
-            <Image
-              key={frame}
-              src={`/landing/${frame}.png`}
-              alt=""
-              fill
-              unoptimized
-              className="landing-frame bg-background object-contain"
-            />
-          ))}
-          <span data-target={frames[0]} className="landing-tap absolute size-8 rounded-full border-2 border-foreground bg-background/60" />
+          {frames === "scan" ? (
+            <ScanExample />
+          ) : (
+            <>
+              {frames.map((frame) => (
+                <Image
+                  key={frame}
+                  src={`/landing/${frame}.png`}
+                  alt=""
+                  fill
+                  unoptimized
+                  className="landing-frame bg-background object-contain"
+                />
+              ))}
+              <span data-target={frames[0]} className="landing-tap absolute size-8 rounded-full border-2 border-foreground bg-background/60" />
+            </>
+          )}
         </div>
       </div>
       <button
