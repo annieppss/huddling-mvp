@@ -1,6 +1,10 @@
+import { handCreamNames, phraseKey } from "./hand-care.mjs";
+
 // Local label vocabulary. Keep brand names we don't know, plus the exact
 // strength, size and variant. Never use a product name to fill other fields.
 const terms: Record<string, string[]> = {
+  "꼬달리": ["Caudalie", "Caudalíe"],
+  "비노테라피스트": ["Vinotherapist"],
   "사나": ["サナ", "SANA"],
   "나메라카혼포": ["なめらか本舗", "Nameraka Honpo"],
   "두유 이소플라본": ["豆乳イソフラボン", "soy isoflavone"],
@@ -9,7 +13,7 @@ const terms: Record<string, string[]> = {
   "디페린": ["Differin", "ディフェリン"],
   "페어 아크네 크림": ["ペアアクネクリーム", "Pair Acne Cream"],
   "아이크림": ["アイクリーム", "eye cream", "眼霜", "kem dưỡng mắt", "kem mắt"],
-  "핸드크림": ["ハンドクリーム", "hand cream", "护手霜", "護手霜", "kem dưỡng da tay", "kem dưỡng tay"],
+  "핸드크림": ["ハンドクリーム", "护手霜", "護手霜", "kem dưỡng da tay", "kem dưỡng tay"],
   "페이스 크림": ["フェイスクリーム", "face cream", "面霜", "kem dưỡng da mặt"],
   "보습 크림": ["保湿クリーム", "moisture cream", "moisturizing cream", "保湿霜", "保濕霜", "kem dưỡng ẩm"],
   "바디 크림": ["ボディクリーム", "body cream", "身体霜", "身體霜", "kem dưỡng thể"],
@@ -28,10 +32,10 @@ const terms: Record<string, string[]> = {
   "정제": ["錠剤", "tablet", "tablets", "片剂", "片劑", "viên nén"],
 };
 
-const glossary = new Map(Object.entries(terms).flatMap(([ko, labels]) =>
+const glossary = new Map([...Object.entries(terms), ...Object.entries(handCreamNames)].flatMap(([ko, labels]) =>
   labels.map(label => [label.toLowerCase(), ko] as const)));
 const alternatives = [...glossary.keys()].sort((a, b) => b.length - a.length).map(term => {
-  const literal = term.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+  const literal = term.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/ & /g, "\\s*&\\s*");
   // Don't translate "gel" inside a brand like "Angel".
   return /^\p{Script=Latin}/u.test(term) ? "(?<!\\p{Script=Latin})" + literal + "(?!\\p{Script=Latin})" : literal;
 });
@@ -41,7 +45,7 @@ export function translateKnownName(text: string) {
   if (!text || /[가-힣]/.test(text)) return;
   const normalized = text.normalize("NFKC").trim().replace(/\s+/g, " ")
     .replace(/(?<=[\p{Script=Han}ぁ-ヿ]) (?=[\p{Script=Han}ぁ-ヿ])/gu, "");
-  const translated = normalized.replace(matchTerm, part => " " + glossary.get(part.toLowerCase()) + " ")
+  const translated = normalized.replace(matchTerm, part => " " + glossary.get(phraseKey(part)) + " ")
     .trim().replace(/\s+/g, " ").replace(/ +([),®™])/g, "$1").replace(/\( +/g, "(");
   if (/[가-힣]/.test(translated)) return translated;
 }

@@ -1,3 +1,5 @@
+import { handCarePurposes, phraseKey } from "./hand-care.mjs";
+
 // Whole phrases only. A partial match can lose a negation, a qualifier or
 // a second indication. Unknown text stays intact for the device translator.
 const phrases: Record<string, string[]> = {
@@ -33,12 +35,14 @@ const phrases: Record<string, string[]> = {
   "멀미": ["乗り物酔い", "晕车", "暈車", "say xe", "motion sickness"],
 };
 
-const dictionary = new Map(Object.entries(phrases).flatMap(([ko, labels]) =>
+const dictionary = new Map(Object.entries({ ...phrases, ...handCarePurposes }).flatMap(([ko, labels]) =>
   labels.map(label => [label, ko] as const)));
 
 export function translateKnownPurpose(text: string): string | undefined {
-  const words = text.normalize("NFKC").trim().toLowerCase()
-    .replace(/[.。]$/, "").replace(/\s+/g, " ")
+  const normalized = phraseKey(text).replace(/。$/, "");
+  const phrase = dictionary.get(normalized);
+  if (phrase) return phrase;
+  const words = normalized
     .replace(/(?<=[\p{Script=Han}ぁ-ヿ]) (?=[\p{Script=Han}ぁ-ヿ])/gu, "")
     .split(/\s*(?:[,、・·;]|\band\b|\bvà\b)\s*/u);
   const translations = words.map(word => dictionary.get(word));
@@ -52,6 +56,9 @@ export function labelLanguage(text: string, page: string) {
     if (/[ぁ-んァ-ヴ]|効能|効果|適応症|用量・用法/.test(page)) return "ja";
     return /[應藥證緩膚癢濕療產稱護體劑]/.test(page) ? "zh-Hant" : "zh";
   }
+  // A French label or an accent in a logo is not a Vietnamese language hint.
+  if (/\b(?:cr[eè]me .{0,25}mains|les mains s[eè]ches)\b/iu.test(text)) return "fr";
+  if (/\bhand\b.{0,32}\bcream\b/iu.test(text)) return "en";
   if (/[ăâđêôơưạ-ỹàáèéìíòóùúỳý]/iu.test(text) || /c[oô]ng\s+d[uụ]ng|ch[iỉ]\s+[dđ][iị]nh|tác\s+dụng|tên\s+(?:sản\s+phẩm|thuốc)/iu.test(page)) return "vi";
   if (/^[\x20-\x7e\s]+$/.test(text) && /[a-z]{2}/i.test(text)) return "en";
 }

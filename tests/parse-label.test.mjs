@@ -196,3 +196,77 @@ test("removed photos contribute no readings and retained photos keep the correct
   assert.equal(parseLabel([front, back]).expiryDate, undefined);
   assert.deepEqual(parseLabel([]), {});
 });
+
+test("reads a bilingual hand cream across sloped lines instead of selecting the largest logo", () => {
+  // Lettering and coordinates from the two OCR readings, without the photographs.
+  const front = [
+    line("CAUDALÍE", 218, 348, 481, 125),
+    line("Vinotherapist™M", 738, 413, 313, 54),
+    line("Crème Réparatrice", 822, 425, 337, 46),
+    line("Mains & Ongles", 866, 429, 280, 42),
+    line("Nourrit, répare & protège.", 912, 432, 377, 37),
+    { text: "Hand & Nail", score: 0.998, poly: [[441,983],[664,953],[669,997],[446,1028]] },
+    { text: "Repairing Cream", score: 0.999, poly: [[446,1026],[745,984],[751,1030],[453,1072]] },
+    line("Nourishes, repairs & protects.", 1070, 449, 420, 40),
+    line("80mL-1 FI. Oz.", 1293, 503, 256, 50, 0.828),
+  ];
+  const back = [
+    line("Nourrit, répare et protège", 360), line("les mains sèches.", 387),
+    line("Nourishes, repairs & protects", 415), line("dry hands.", 435),
+    line("Ingredients: Aqua", 700), line("12M", 1100),
+  ];
+  const name = "CAUDALÍE Vinotherapist Hand & Nail Repairing Cream";
+  const purpose = "Nourishes, repairs & protects dry hands.";
+  assert.equal(labelLanguage(name, name), "en");
+  assert.deepEqual(parseLabel([front]), { name: { value: name, index: 0 } });
+  for (const pages of [[front, back], [back, front]]) {
+    const result = parseLabel(pages);
+    assert.deepEqual(result, {
+      name: { value: name, index: pages.indexOf(front) },
+      purpose: { value: purpose, index: pages.indexOf(back) },
+    });
+    assert.equal(translateKnownName(result.name.value), "꼬달리 비노테라피스트 리페어링 핸드크림 (네일 겸용)");
+    assert.equal(translateKnownPurpose(result.purpose.value), "건조한 손의 영양 공급, 회복 및 보호");
+  }
+});
+
+test("recognizes equivalent French and English hand cream labels on other brands", () => {
+  for (const [parts, expected] of [
+    [["Hand and Nail", "Repairing Cream"], "리페어링 핸드크림 (네일 겸용)"],
+    [["Hand & Nail Cream"], "핸드크림 (네일 겸용)"],
+    [["HAND&NAIL", "REPAIRING CREAM"], "리페어링 핸드크림 (네일 겸용)"],
+    [["Crème Réparatrice", "Mains & Ongles"], "리페어링 핸드크림 (네일 겸용)"],
+    [["Creme Reparatrice Mains et Ongles"], "리페어링 핸드크림 (네일 겸용)"],
+    [["Hand Cream"], "핸드크림"],
+    [["Hand & Nail", "Repairing Cream 30mL"], "리페어링 핸드크림 (네일 겸용) 30mL"],
+  ]) {
+    const result = parseLabel([[line("ACME", 0, 0, 300, 80), ...parts.map((s,i) => line(s, 140 + 40*i))]]);
+    assert.equal(result.name.value, "ACME " + parts.join(" "));
+    assert.equal(translateKnownName(result.name.value), "ACME " + expected);
+    assert.equal(result.purpose, undefined);
+  }
+  assert.equal(translateKnownName("Caudalie Hand & Nail Repairing Cream 30mL"), "꼬달리 리페어링 핸드크림 (네일 겸용) 30mL");
+  const french = parseLabel([[line("Nourrit, répare et protège"), line("les mains sèches.", 40)]]);
+  assert.equal(labelLanguage(french.purpose.value, ""), "fr");
+  assert.equal(translateKnownPurpose(french.purpose.value), "건조한 손의 영양 공급, 회복 및 보호");
+});
+
+test("does not merge unrelated print, override explicit fields or infer drug information", () => {
+  assert.deepEqual(parseLabel([[line("Hand Cream"), line("80mL", 40), line("12M", 80)]]),
+    { name: { value: "Hand Cream", index: 0 } });
+  const part = line("Hand & Nail");
+  const cream = line("Repairing Cream", 40);
+  for (const pages of [
+    [[part], [cream]], [[part, line("Repairing Cream", 400)]],
+    [[part, line("Repairing Cream", 40, 560)]], [[part, { ...cream, score: 0.6 }]],
+    [[line("Not for Hand & Nail"), cream]], [[part, line("Serum", 40)]],
+    [[line("Uses: Hand & Nail"), cream]], [[line("Ingredients: Hand & Nail Repairing Cream")]],
+  ]) assert.doesNotMatch(parseLabel(pages).name?.value ?? "", /hand.*cream/i);
+  for (const text of ["dry hands.", "Nourishes, repairs & protects.", "Not for dry hands.", "Crème", "PDRN", "MD Cream"]) {
+    assert.equal(parseLabel([[line(text)]]).purpose, undefined);
+  }
+  const explicit = [line("Product Name: My Cream"), line("Uses: Hand care", 50)];
+  const description = [part, cream, line("Nourishes, repairs & protects dry hands.", 100)];
+  assert.deepEqual(parseLabel([description, explicit]), parseLabel([[], explicit]));
+  assert.deepEqual(parseLabel([description, explicit, [line("Product Name: Other Cream"), line("Uses: Other", 50)]]), {});
+});

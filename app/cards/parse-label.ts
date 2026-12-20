@@ -1,3 +1,4 @@
+import { handCreamNames, handCarePurposes, phraseKey } from "./hand-care.mjs";
 import type { OcrResultItem } from "@paddleocr/paddleocr-js";
 
 export type ScanField = "name" | "purpose" | "instructions" | "expiryDate";
@@ -6,7 +7,7 @@ export type LabelReadings = Partial<Record<ScanField, Reading>> & {
   name?: Reading & { partial?: boolean };
 };
 
-// Only transcribe labelled fields. Do not infer a use, dosage, classification
+// Only transcribe printed text. Do not infer a use, dosage, classification
 // or expiry from a brand, an ingredient, a manufacturing date or a batch number.
 const headings: Record<ScanField, RegExp> = {
   name: /^(?:제품명칭?|품명|상품명|의약품명|品名|製品名|商品名|販売名|商品名称|产品名称|產品名稱|药品名称|藥品名稱|t[eê]n\s+(?:s[aả]n\s+ph[aẩ]m|thu[oố]c)(?=\s|[:：]|$)|product\s*name\b|brand\s*name\b|name\s*[:：])/iu,
@@ -149,6 +150,64 @@ function prominentName(front: OcrResultItem[]) {
   return first.value;
 }
 
+// Compare the left edges, not the bounding rectangles, which overlap on
+// tilted tubes. Only consecutive lines in the same column can form a phrase.
+function follows(a: OcrResultItem, b: OcrResultItem) {
+  const height = a.poly[3][1] - a.poly[0][1];
+  const step = b.poly[0][1] - a.poly[0][1];
+  return step >= 0.5 * height && step <= 1.8 * height &&
+    Math.abs(b.poly[0][0] - a.poly[0][0]) < 1.5 * height;
+}
+
+const creamNames = Object.values(handCreamNames).flat();
+const handPurposes = Object.values(handCarePurposes).flat();
+
+function handCareLabel(page: OcrResultItem[], fieldLines: Set<OcrResultItem>) {
+  const phrases = new Map<string, { text: string; index: number }>();
+  function add(text: string, index: number) {
+    const key = phraseKey(text);
+    // Keep a printed size attached to the title. Never append a separate
+    // line of small print, where the digits are easily misread.
+    const title = key.replace(/ \d{1,4}(?:[.,]\d+)? *(?:ml|g)$/, "");
+    if (creamNames.includes(title)) phrases.set(title, { text, index });
+    if (handPurposes.includes(key)) phrases.set(key, { text, index });
+  }
+  const eligible = (item: OcrResultItem) => item.score >= 0.93 && !fieldLines.has(item);
+  page.forEach((line, i) => {
+    if (!eligible(line)) return;
+    add(line.text.trim(), i);
+    const next = page[i + 1];
+    if (next && eligible(next) && follows(line, next) && !/^\s*\d/.test(next.text)) {
+      add(line.text.trim() + " " + next.text.trim(), i);
+    }
+  });
+  function find(keys: string[]) {
+    for (const key of keys) {
+      const phrase = phrases.get(key);
+      if (phrase) return phrase;
+    }
+  }
+  // Require a complete printed statement, independent of the product name.
+  const purpose = find(handPurposes)?.text;
+  const kind = find(creamNames);
+  if (!kind) return { purpose };
+
+  // Keep a prominent wordmark and a printed range from this photo only.
+  // A superscript TM can yield an extra M in the OCR output.
+  const title = box(page[kind.index]);
+  const above = page.slice(0, kind.index).filter(item => {
+    const mark = box(item);
+    return eligible(item) && mark.top < title.top && mark.right > title.left && mark.left < title.right;
+  });
+  const logo = prominentName(above);
+  const brand = logo && /^\p{Lu}{3,18}$/u.test(logo) && !/^(?:MADE|PARIS|NEW|VEGAN|FREE|OPEN|SPF)$/.test(logo)
+    ? logo : undefined;
+  const series = above.map(item => item.text.match(/^([\p{L}]{4,24})(?:™M?|®)$/u)?.[1])
+    .filter(word => word && word !== brand);
+  const name = [brand, series.length === 1 && series[0], kind.text].filter(Boolean).join(" ");
+  return { name, purpose };
+}
+
 export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
   const result: LabelReadings = {};
   const conflicts = new Set<ScanField>();
@@ -177,6 +236,15 @@ export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
       }
     }
   });
+  const care = pages.map(page => handCareLabel(page, fieldLines));
+  if (!result.purpose && !conflicts.has("purpose")) {
+    for (const [index, { purpose }] of care.entries()) {
+      if (purpose) {
+        result.purpose = { value: purpose, index };
+        break;
+      }
+    }
+  }
   if (result.purpose && result.purpose.value === result.instructions?.value) {
     delete result.purpose;
     delete result.instructions;
@@ -184,6 +252,8 @@ export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
   if (!result.name && !conflicts.has("name")) {
     const titles = new Map<string, Reading>();
     for (const [index, page] of pages.entries()) {
+      const name = care[index].name;
+      if (name) titles.set(phraseKey(name), { value: name, index });
       for (const line of page) {
         if (fieldLines.has(line)) continue;
         const value = packageTitle(line);
