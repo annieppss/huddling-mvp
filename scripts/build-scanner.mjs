@@ -22,6 +22,7 @@ for (const extension of ["wasm", "mjs"]) {
 }
 
 for (const [source, name] of [
+  ["zxing-wasm/reader/zxing_reader.wasm", "zxing_reader.wasm"],
   ["tesseract.js/dist/worker.min.js", "worker.min.js"],
   ["tesseract.js/dist/worker.min.js.LICENSE.txt", "worker.min.js.LICENSE.txt"],
   ["tesseract.js-core/tesseract-core-lstm.wasm.js", "vie-core.wasm.js"],

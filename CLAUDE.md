@@ -44,6 +44,15 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 - 번역된 제품명으로 저장하면 상세에서 원문도 보여요. [저장 형식](app/cards/product-title.ts)은 기존 이름 칸에 원문을 둘째 줄로 담고, 약장과 공유 카드에는 선택한 이름만 보여요. 원문으로 전환하거나 제품명을 직접 바꾸면 입력한 이름만 저장해요.
 - 읽은 사진과 자동 입력 여부를 표시해요. 사용자가 원문과 대조하고 수정할 수 있어야 해요. 자동 입력이 남아 있으면 ‘자동 입력된 내용을 포장과 대조했어요’를 확인해야 저장돼요. 분류와 출처는 사용자가 정해요.
 
+### 제품 검색
+
+2026-12-20 20:51 KST 기준 · [검색 화면](app/cards/product-lookup.tsx)과 [서버 조회](app/api/products/catalogue.ts)를 기준으로 해요.
+
+- 사진과 OCR 전체 원문은 검색 서비스에 보내지 않아요. 바코드는 기기에서 읽고, 이번 한 번만 검색하거나 자동 검색을 켤 수 있어요. 브라우저에는 자동 검색 설정만 기억해요. 서로 다른 번호가 여러 개면 사용자가 골라요. 제품명으로 찾을 때는 검색어를 확인하고 검색을 눌러야 전송해요.
+- [Open Beauty Facts](https://world.openbeautyfacts.org/)는 키 없이 조회해요. [공개 API 사용 한도](https://openfoodfacts.github.io/openfoodfacts-server/api/#rate-limits)를 고려해 서버 인스턴스별로 요청 횟수를 제한해요. 검색 결과가 없거나 연결에 실패해도 스캔과 직접 입력은 계속할 수 있어요.
+- 선택 사항인 서버 환경 변수는 로컬에서는 `.env.local`, 배포할 때는 Vercel 환경 변수에 설정해요. `MFDS_SERVICE_KEY`에는 [식약처 의약품 제품 허가정보](https://www.data.go.kr/data/15095677/openapi.do)의 디코딩 키를 넣어요. `KAKAO_REST_API_KEY`가 있으면 제품명으로 찾은 후보가 없을 때만 [Daum 웹 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide) 링크를 보여줘요. 두 키 모두 클라이언트에 노출하지 않아요.
+- 사용자가 확인한 후보의 이름만 반영해요. 취소하면 스캔 결과로 돌아가요. 용도·쓰는 법·분류·유통기한은 검색 결과로 채우지 않아요. 검증은 `npm run test:scan`과 `npx playwright test tests/product-lookup.spec.ts tests/product-name.spec.ts`로 해요.
+
 ## 내 서비스
 
 - **사용자**: 해외에서 산 약이나 연고, 화장품을 선물로 주거나 받고(국내 제품도 가능), 나중에 이름과 쓰는 법을 다시 알아야 하는 사람. 로그인 없이 링크로 들어와 써요.

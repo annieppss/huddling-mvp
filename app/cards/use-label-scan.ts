@@ -6,9 +6,9 @@ import { needsVietnamese, readVietnamese } from "@/app/cards/scan-vietnamese";
 import { parseLabel } from "@/app/cards/parse-label";
 import type { LabelReadings } from "@/app/cards/parse-label";
 
-type Progress = { progress?: number; korean?: boolean; vietnamese?: boolean; failed?: boolean; pages?: OcrResultItem[][] };
+type Progress = { progress?: number; korean?: boolean; vietnamese?: boolean; failed?: boolean; pages?: OcrResultItem[][]; codes?: string[][] };
 type ScanResult = { photos: PhotoSource[]; run: number; readings?: LabelReadings } & Progress;
-const cache = new WeakMap<Blob, OcrResultItem[]>();
+const cache = new WeakMap<Blob, { items: OcrResultItem[]; codes: string[] }>();
 
 export function useLabelScan(photos: PhotoSource[], automatic: boolean) {
   const [request, setRequest] = useState<{ photos: PhotoSource[]; run: number; stopped?: boolean }>();
@@ -44,8 +44,11 @@ export function useLabelScan(photos: PhotoSource[], automatic: boolean) {
         const blobs = await Promise.all(photos.map(photo => readCardPhoto(photo, false)));
         if (!active) return;
         const indexes = blobs.map((_, index) => index).filter(index => run > 0 || !cache.has(blobs[index]));
-        const pages = () => blobs.map(blob => cache.get(blob) ?? []);
-        if (!indexes.length) return finish({ pages: pages() });
+        const complete = () => finish({
+          pages: blobs.map(blob => cache.get(blob)?.items ?? []),
+          codes: blobs.map(blob => cache.get(blob)?.codes ?? []),
+        });
+        if (!indexes.length) return complete();
         worker = new Worker("/ocr-runtime/scan.js", { type: "module" });
         worker.onerror = worker.onmessageerror = () => finish({ failed: true });
         worker.onmessage = async ({ data }: MessageEvent<Progress>) => {
@@ -63,8 +66,8 @@ export function useLabelScan(photos: PhotoSource[], automatic: boolean) {
               }
               if (!active) return;
             }
-            data.pages.forEach((items, i) => cache.set(blobs[indexes[i]], items));
-            return finish({ pages: pages() });
+            data.pages.forEach((items, i) => cache.set(blobs[indexes[i]], { items, codes: data.codes?.[i] ?? [] }));
+            return complete();
           }
           setResult({ photos, run, korean: data.korean, progress: indexes[data.progress ?? 0] });
         };

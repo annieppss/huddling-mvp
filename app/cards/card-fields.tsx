@@ -7,6 +7,8 @@ import { LabelScanStatus } from "@/app/cards/label-scan-status";
 import type { LabelScan } from "@/app/cards/use-label-scan";
 import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
+import { ProductLookup } from "./product-lookup";
+import type { Product } from "@/app/api/products/catalogue";
 
 const optionalFields = [
   ["name", "이름", "제품 이름"],
@@ -40,9 +42,14 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   // asynchronous readings. Only untouched OCR values follow photo changes.
   const [edits, setEdits] = useState<Partial<Record<ScanField, string>>>({});
   const [unknown, setUnknown] = useState<boolean>();
+  const [selection, setSelection] = useState<{
+    pages: LabelScan["pages"]; product: Product; value: string; index: number;
+  }>();
+  const selected = selection && selection.pages === scan?.pages ? selection : undefined;
   const expiryLabelId = useId();
   function reading(key: ScanField) {
     if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
+    if (key === "name" && selected) return selected;
     return scan?.readings?.[key];
   }
   const nameReading = reading("name");
@@ -50,7 +57,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   function pageText(index?: number) {
     return index === undefined ? "" : scan?.pages?.[index]?.map(item => item.text).join("\n") ?? "";
   }
-  const nameTranslation = useLabelTranslation("name", nameReading, pageText(nameReading?.index));
+  const nameTranslation = useLabelTranslation("name", nameReading, selected ? "" : pageText(nameReading?.index));
   const purposeTranslation = useLabelTranslation("purpose", purpose, pageText(purpose?.index));
   const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: undefined, expiryDate: undefined };
   const storedOriginal = edits.name === undefined ? card?.originalName : undefined;
@@ -66,12 +73,19 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
 
   function badge(key: ScanField) {
     const item = reading(key);
-    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{PHOTO_LABELS[item.index]} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
+    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{item === selected ? "제품 검색" : PHOTO_LABELS[item.index]} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
   }
 
   return (
     <>
-      {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!!nameReading && !!scan.readings?.name?.partial} />}
+      {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
+      {scan?.pages && scan.codes && edits.name === undefined && !card?.name && (
+        <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
+          selected={selected?.product}
+          onSelect={product => setSelection(product ? {
+            pages: scan.pages, product, value: product.name, index: -1,
+          } : undefined)} />
+      )}
       {optionalFields.map(([name, label, hint]) => (
         <div key={name}>
           <label className="block font-semibold">
@@ -116,7 +130,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       </div>
       {filled > 0 && (
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
-          <input key={JSON.stringify([nameTranslation?.translated, purposeTranslation?.translated])} type="checkbox" required className="size-5 shrink-0 accent-brand" />
+          <input key={JSON.stringify([selected?.product.url, nameTranslation?.translated, purposeTranslation?.translated])} type="checkbox" required className="size-5 shrink-0 accent-brand" />
           자동 입력된 내용을 포장과 대조했어요
         </label>
       )}

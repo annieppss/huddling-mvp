@@ -12,7 +12,7 @@ test("name and purpose can be compared independently without losing the product 
     contentType: "application/javascript",
     body: `self.onmessage = () => self.postMessage(${JSON.stringify({ pages })});`,
   }));
-  await page.goto("/cards/new");
+  await page.goto("/cards/new", { waitUntil: "networkidle" });
   await page.locator("#card-photo").setInputFiles("public/igemwoyak-wordmark.png");
   const name = page.locator("input[name=name]");
   const source = page.locator("input[name=originalName]");

@@ -1,6 +1,21 @@
 import { PaddleOCR } from "@paddleocr/paddleocr-js";
 import type { OcrResultItem } from "@paddleocr/paddleocr-js";
 import cv from "@techstark/opencv-js";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import { retailCode } from "./product-code.mjs";
+
+prepareZXingModule({ overrides: { locateFile: () => "/ocr-runtime/zxing_reader.wasm" } });
+
+async function readCodes(image: ImageData) {
+  const symbols = await readBarcodes(image, {
+    formats: ["EAN13", "EAN8", "UPCA", "DataMatrix", "Code128"],
+    tryRotate: true, tryHarder: true, maxNumberOfSymbols: 5,
+  });
+  return symbols.flatMap(({ format, text, symbologyIdentifier }) => {
+    const code = retailCode(format, text, symbologyIdentifier);
+    return code ? [code] : [];
+  });
+}
 
 const det = "PP-OCRv6_small_det";
 async function loadScanner(rec: string) {
@@ -21,7 +36,7 @@ async function loadScanner(rec: string) {
 type Model = Awaited<ReturnType<typeof loadScanner>>;
 
 // Decode one photo at a time. Keep camera resolution out of the WASM heap.
-async function recognize(model: Model, file: Blob) {
+async function recognize(model: Model, file: Blob, codes?: string[][]) {
   const bitmap = await createImageBitmap(file);
   const factor = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * factor));
@@ -34,7 +49,10 @@ async function recognize(model: Model, file: Blob) {
   } finally {
     bitmap.close();
   }
-  const mat = cv.matFromImageData(context.getImageData(0, 0, width, height));
+  const image = context.getImageData(0, 0, width, height);
+  // Reuse the first OCR pass. A missing barcode decoder must not disable OCR.
+  if (codes) codes.push(await readCodes(image).catch(() => []));
+  const mat = cv.matFromImageData(image);
   try {
     const [result] = await model.predict(mat);
     return result.items;
@@ -54,11 +72,12 @@ function needsKorean(lines: OcrResultItem[]) {
 self.onmessage = async ({ data }: MessageEvent<Blob[]>) => {
   try {
     const pages: OcrResultItem[][] = [];
+    const codes: string[][] = [];
     const first = await loadScanner("PP-OCRv6_small_rec");
     try {
       for (const [index, file] of data.entries()) {
         self.postMessage({ progress: index });
-        pages.push(await recognize(first, file));
+        pages.push(await recognize(first, file, codes));
       }
     } finally {
       await first.dispose();
@@ -76,7 +95,7 @@ self.onmessage = async ({ data }: MessageEvent<Blob[]>) => {
         await korean.dispose();
       }
     }
-    self.postMessage({ pages });
+    self.postMessage({ pages, codes });
   } catch {
     self.postMessage({ failed: true });
   }
