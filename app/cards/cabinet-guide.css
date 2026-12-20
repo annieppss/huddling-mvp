@@ -18,7 +18,7 @@
   width: 74px;
   height: 74px;
   border-radius: 12px;
-  background: var(--background);
+  overflow: hidden;
 }
 
 .example-button .text-sm {
@@ -164,11 +164,12 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
 
 .cabinet-guide .example-thumb {
   width: 64px;
-  background: transparent;
 }
 
 .example-thumb img, .guide-practice img {
-  transform: scale(118%);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
 }
 
 .cabinet-guide .example-button .text-sm {

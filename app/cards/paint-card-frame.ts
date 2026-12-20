@@ -198,7 +198,7 @@ function pouch(ctx: Context, height: number, dark: boolean) {
   ctx.restore();
 }
 
-export function drawPaper(ctx: Context, style: CardStyle) {
+export function drawPaper(ctx: Context, style: CardStyle, example = false) {
   const colors = palette(style);
   const h = ctx.canvas.height;
   const packet = style.frame === "pouch";
@@ -219,7 +219,7 @@ export function drawPaper(ctx: Context, style: CardStyle) {
   ctx.restore();
   ctx.fillStyle = colors.ink;
   ctx.font = "800 36px " + FONT;
-  ctx.fillText("모약기록", PAD + 60, 67);
+  ctx.fillText(example ? "예시 모약기록" : "모약기록", PAD + 60, 67);
   ctx.font = "700 27px " + FONT;
   ctx.textAlign = "right";
   ctx.fillStyle = colors.muted;

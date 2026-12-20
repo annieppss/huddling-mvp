@@ -10,14 +10,13 @@ import {
   isExportableCategory,
   setCardClassificationEvidence,
 } from "@/app/cards/card.store";
-import type { SavedCard } from "@/app/cards/card.store";
+import type { MedicineCardFields, SavedCard } from "@/app/cards/card.store";
+import { EXAMPLE_FIELDS } from "@/app/cards/example-card";
 
 const BLOCKED_MESSAGES = {
   처방약: "처방약 모약기록은 PNG로 내려받을 수 없어요.",
   모름: "분류가 모름인 모약기록은 PNG로 내려받을 수 없어요. 수정하기에서 분류를 골라 주세요.",
 };
-
-const filename = "모약기록.png";
 
 function openGate(dialog: HTMLDialogElement | null) {
   if (!dialog) return;
@@ -25,7 +24,7 @@ function openGate(dialog: HTMLDialogElement | null) {
   return () => dialog.close();
 }
 
-function downloadPng(png: Blob) {
+function downloadPng(png: Blob, filename: string) {
   const url = URL.createObjectURL(png);
   const link = document.createElement("a");
   link.href = url;
@@ -47,20 +46,39 @@ function canShareImageFile(): boolean {
   return navigator.canShare({ files: [new File([""], "모약기록.png", { type: "image/png" })] });
 }
 
-export function CardExport({
-  card,
-  photo,
-  onCardChange,
-  onDismiss,
-}: {
+type StoredExport = {
   card: SavedCard;
   photo: Blob;
   onCardChange: (card: SavedCard | undefined) => void;
   onDismiss?: () => void;
+};
+
+export function CardExport(props: StoredExport) {
+  return <ExportPanel {...props} />;
+}
+
+// Practice edits and evidence live only for the lifetime of this dialog.
+export function ExampleExport({ trial, photo, onDismiss }: {
+  trial?: MedicineCardFields;
+  photo: Blob;
+  onDismiss: () => void;
 }) {
+  const [card, setCard] = useState<SavedCard>(() => ({
+    id: "example", createdAt: 0, photo,
+    ...(trial ?? EXAMPLE_FIELDS),
+    classificationEvidence: trial ? undefined : "제품 포장의 표시",
+  }));
+  return <ExportPanel example card={card} photo={photo} onDismiss={onDismiss}
+    onCardChange={next => { if (next) setCard(next); }} />;
+}
+
+function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: StoredExport & { example?: boolean }) {
+  const filename = example ? "예시-모약기록.png" : "모약기록.png";
   const [pending, setPending] = useState<"evidence" | "png" | null>(null);
   const [error, setError] = useState("");
-  const [style, setStyle] = useState(DEFAULT_STYLE);
+  const [style, setStyle] = useState<typeof DEFAULT_STYLE>(example
+    ? { ...DEFAULT_STYLE, frame: "foil", sticker: "together" }
+    : DEFAULT_STYLE);
   const [editing, setEditing] = useState(Boolean(onDismiss));
   const [prepared, setPrepared] = useState<{
     key: string; style: typeof style; photo: Blob; output?: Awaited<ReturnType<typeof createCardPng>>;
@@ -88,7 +106,7 @@ export function CardExport({
       const source = { ...card, photo };
       const request = { key: exportKey, style, photo };
       try {
-        const output = await createCardPng(source, style);
+        const output = await createCardPng(source, style, example);
         if (!cancelled) setPrepared({ ...request, output });
       } catch {
         if (!cancelled) setPrepared(request);
@@ -98,7 +116,7 @@ export function CardExport({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [editing, canShare, exportKey, valid, style, card, photo]);
+  }, [editing, canShare, exportKey, valid, style, card, photo, example]);
 
   function closeEditor() {
     if (pending) return;
@@ -127,6 +145,10 @@ export function CardExport({
     if (pending) return;
 
     const choice = CLASSIFICATION_EVIDENCE_OPTIONS.find((option) => option === value);
+    if (example) {
+      onCardChange({ ...card, classificationEvidence: choice });
+      return;
+    }
     setPending("evidence");
     setError("");
 
@@ -146,6 +168,10 @@ export function CardExport({
     setError("");
 
     try {
+      if (example) {
+        if (readyPng) downloadPng(readyPng, filename);
+        return;
+      }
       const latest = await getMedicineCard(card.id);
       if (!latest) return onCardChange(undefined);
 
@@ -162,7 +188,7 @@ export function CardExport({
         setError("기록이나 근거가 바뀌었어요. 내용을 다시 확인해 주세요.");
         return;
       }
-      downloadPng(png);
+      downloadPng(png, filename);
     } catch {
       setError("PNG를 만들지 못했어요. 다시 눌러 주세요.");
     } finally {
@@ -236,7 +262,7 @@ export function CardExport({
           <button type="button" disabled={!!pending} className="btn-secondary grow" onClick={closeEditor}>
             {pending ? "저장 중…" : "닫기"}
           </button>
-          {!allowedCategory && <Link href={`/cards/${encodeURIComponent(card.id)}`} prefetch={false}
+          {!example && !allowedCategory && <Link href={`/cards/${encodeURIComponent(card.id)}`} prefetch={false}
             onClick={closeEditor} className="btn-primary grow">기록 보기</Link>}
         </div>
       </dialog>

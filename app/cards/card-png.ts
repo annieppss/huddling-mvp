@@ -48,7 +48,7 @@ function encodePng(canvas: HTMLCanvasElement) {
   });
 }
 
-export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAULT_STYLE) {
+export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAULT_STYLE, example = false) {
   if (!getCardExportEvidence(card)) throw new Error("Not ready to export");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -126,7 +126,7 @@ export async function createCardPng(card: MedicineCard, style: CardStyle = DEFAU
   canvas.width = WIDTH;
   canvas.height = warningTop + warning.height + 48 + (style.frame === "pouch" ? 76 : PAD);
   ctx.textBaseline = "middle";
-  drawPaper(ctx, style);
+  drawPaper(ctx, style, example);
   const product = await createImageBitmap(card.photo);
   try {
     drawProduct(ctx, product, style, top, PHOTO_HEIGHT);

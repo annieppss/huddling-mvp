@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { CabinetGuide, useCabinetGuide } from "@/app/cards/cabinet-guide";
+import { EXAMPLE_FIELDS } from "@/app/cards/example-card";
 import { ExamplePhoto, ExampleRecord } from "@/app/cards/example-record";
 import type { MedicineCardFields } from "@/app/cards/card.types";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
@@ -132,7 +133,7 @@ function PracticeForm({ onExit }: { onExit: () => void }) {
         <div className="flex justify-center"><ExamplePhoto width={240} /></div>
         <button type="button" className="btn-secondary w-full" onClick={onExit}>새 기록으로 전환</button>
       </section>
-      <CardFields />
+      <CardFields card={EXAMPLE_FIELDS} />
       <button type="submit" className="btn-primary w-full">기록 미리보기</button>
       {preview && <ExampleRecord trial={preview} onBack={() => setPreview(null)} onStart={() => requestFeedback("practice")} />}
     </form>
