@@ -1,5 +1,4 @@
 import Image from "next/image";
-import cream from "@/app/drafts/lab/cream.svg";
 
 export function LandingPhoto() {
   return (
@@ -23,7 +22,7 @@ export function LandingPhoto() {
         </g>
       </svg>
       <div className="absolute bottom-[8%] left-[2%] w-[30%] -rotate-12 rounded-xl border border-line-subtle bg-background p-1 shadow-md md:p-2">
-        <Image src={cream} alt="" width={316} height={180} className="aspect-square w-full rounded-lg bg-surface object-contain" unoptimized />
+        <Image src="/landing/sana-front.webp" alt="" width={750} height={450} className="aspect-[5/4] w-full rounded-lg object-cover" unoptimized />
       </div>
     </div>
   );

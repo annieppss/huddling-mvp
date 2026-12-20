@@ -24,22 +24,25 @@ export const metadata: Metadata = {
 
 const features = [
   {
-    role: "선물 받은 분께",
+    role: "01 · 스캔과 저장",
     heading: "일본어 제품명도 한국어로",
-    lines: ["포장 앞뒷면에서 제품명을 읽어 줘요.", "원문을 보며 번역된 이름을 고칠 수 있어요."],
-    frames: "scan",
+    lines: ["포장 앞뒷면을 찍으면 제품명을 읽어 줘요.", "원문과 번역을 확인하고 내 약장에 저장해요."],
+    demo: "scan",
+    id: "how-to",
   },
   {
-    role: "약을 다시 찾는 분께",
-    heading: "사진을 보고 다시 찾아요",
-    lines: ["포장 사진을 누르면 내 기록이 열려요.", "나중에 알게 된 이름과 쓰는 법도 적어 두세요."],
-    frames: ["find", "edit", "updated"],
+    role: "02 · 내 약장",
+    heading: "사진으로 다시 찾아요",
+    lines: ["이름이 생각나지 않을 땐 사진을 눌러 보세요.", "앞뒷면과 내가 적어 둔 용도를 볼 수 있어요."],
+    demo: "cabinet",
+    id: "cabinet",
   },
   {
-    role: "선물하는 분께",
-    heading: "설명까지 한 장에 담아요",
-    lines: ["일반의약품·화장품 등은 분류 근거를 남기면", "이미지로 저장해 선물과 함께 건넬 수 있어요."],
-    frames: ["evidence", "export", "record"],
+    role: "03 · 공유 카드",
+    heading: "선물에 한마디를 더해요",
+    lines: ["분류 근거를 고르고 공유 카드를 꾸며 보세요.", "스티커와 전할 말을 더해 한 장으로 저장해요."],
+    demo: "share",
+    id: "share-card",
   },
 ] as const;
 
@@ -96,8 +99,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {features.map(({ role, heading, lines, frames }, index) => (
-        <section key={heading} id={index === 0 ? "how-to" : undefined} className="even:bg-surface">
+      {features.map(({ role, heading, lines, demo, id }, index) => (
+        <section key={id} id={id} className="even:bg-surface">
           <div className="mx-auto grid max-w-[1000px] items-center gap-8 overflow-hidden px-5 pt-14 text-center md:grid-cols-2 md:gap-4 md:pt-16 md:text-left">
             <div className={index % 2 === 1 ? "md:order-last md:pb-16" : "md:pb-16"}>
               <p className="text-sm font-semibold text-muted md:text-base">{role}</p>
@@ -106,7 +109,7 @@ export default function LandingPage() {
                 {lines[0]}<br className="hidden min-[360px]:block" />{" "}{lines[1]}
               </p>
             </div>
-            <LandingPhone frames={frames} label={heading} />
+            <LandingPhone demo={demo} label={heading} />
           </div>
         </section>
       ))}

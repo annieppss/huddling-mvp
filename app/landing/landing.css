@@ -36,53 +36,37 @@
   box-shadow: 0 0 0 2px var(--color-line);
 }
 
-.landing-tap {
-  opacity: 0;
-  animation-name: landing-press;
-}
+/* Each phone has one timeline. With motion reduced, keep the bilingual
+   label, the saved record and the finished card visible without animation. */
+.landing-phone[data-demo="scan"] { --demo-duration: 10s; }
+.landing-phone[data-demo="cabinet"] { --demo-duration: 7s; }
+.landing-phone[data-demo="share"] { --demo-duration: 11s; }
 
-.landing-tap[data-target="find"] { left: 26%; top: 32%; }
-.landing-tap[data-target="evidence"] { left: 76%; top: 52%; }
-
-.landing-frame:first-child { animation-name: landing-before; }
-.landing-frame:nth-child(2) { animation-name: landing-during; }
-.landing-frame:nth-child(3) { animation-name: landing-after; }
-
-/* All parts of each demo share the phone's pause and reduced-motion controls. */
-.landing-phone[data-static="false"] :is(.landing-frame, .landing-tap, .scan-example *) {
-  animation-duration: var(--demo-duration, 5000ms);
+.landing-phone[data-static="false"] :is(.scan-example, .scan-example *, .record-example *) {
+  animation-duration: var(--demo-duration);
   animation-iteration-count: infinite;
   animation-play-state: paused;
   animation-timing-function: ease-in-out;
 }
-
-.landing-phone[data-playing="true"] :is(.landing-frame, .landing-tap, .scan-example *) {
+.landing-phone[data-playing="true"] :is(.scan-example, .scan-example *, .record-example *) {
   animation-play-state: running;
 }
-
-.landing-phone[data-static="true"] :is(.landing-frame, .landing-tap, .scan-example *) {
+.landing-phone[data-static="true"] :is(.scan-example, .scan-example *, .record-example *) {
   animation: none;
 }
 
-@keyframes landing-press {
-  0%, 10%, 24%, 100% { opacity: 0; transform: scale(130%); }
-  16%, 18% { opacity: 1; transform: scale(80%); }
-}
-@keyframes landing-before {
-  0%, 26%, 100% { opacity: 1; }
-  32%, 88% { opacity: 0; }
-}
-@keyframes landing-during {
-  0%, 20%, 63%, 100% { opacity: 0; }
-  26%, 57% { opacity: 1; }
-}
-@keyframes landing-after {
-  0%, 51%, 100% { opacity: 0; }
-  57%, 94% { opacity: 1; }
+.landing-tap {
+  position: absolute;
+  width: 11%;
+  aspect-ratio: 1;
+  border: 2px solid var(--foreground);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 65%);
+  translate: -50% -50%;
+  opacity: 0;
 }
 
 .scan-example {
-  --demo-duration: 7000ms;
   container-type: inline-size;
   margin-inline: 5%;
   line-height: 1.4;
@@ -126,38 +110,129 @@
 .scan-original { background: var(--background); animation-name: scan-original; }
 .scan-result { background: var(--color-tint); animation-name: scan-result; }
 
-/* Front, printed name on the back, original, then a three-second hold on the translation. */
+/* Compare the two labels before scrolling to the confirmation and Save action. */
+.scan-example { animation-name: scan-scroll; }
+.scan-review .landing-tap { left: 64%; top: 50%; animation-name: scan-tap; }
+.scan-checked { animation-name: scan-checked; }
+.scan-memo { animation-name: scan-memo; }
+.scan-saved { opacity: 0; animation-name: scan-saved; }
+
 @keyframes scan-reading {
-  0%, 34%, 100% { opacity: 1; }
-  37%, 97% { opacity: 0; }
+  0%, 25%, 100% { opacity: 1; }
+  27%, 97% { opacity: 0; }
 }
 @keyframes scan-translating {
-  0%, 37%, 55%, 100% { opacity: 0; }
-  40%, 52% { opacity: 1; }
+  0%, 27%, 40%, 100% { opacity: 0; }
+  29%, 38% { opacity: 1; }
 }
 @keyframes scan-done {
-  0%, 55%, 100% { opacity: 0; }
-  58%, 97% { opacity: 1; }
+  0%, 40%, 100% { opacity: 0; }
+  42%, 96% { opacity: 1; }
 }
 @keyframes scan-back {
-  0%, 16%, 60%, 100% { opacity: 0; }
-  20%, 56% { opacity: 1; }
+  0%, 12%, 43%, 100% { opacity: 0; }
+  15%, 40% { opacity: 1; }
 }
 @keyframes scan-beam {
-  0%, 20%, 100% { opacity: 0; transform: translateY(0); }
-  3%, 13%, 23%, 32% { opacity: 1; }
-  16% { opacity: 0; transform: translateY(100%); }
-  35% { opacity: 0; transform: translateY(57%); }
+  0%, 15%, 100% { opacity: 0; transform: translateY(0); }
+  2%, 10%, 17%, 23% { opacity: 1; }
+  12% { opacity: 0; transform: translateY(100%); }
+  25% { opacity: 0; transform: translateY(57%); }
 }
 @keyframes scan-highlight {
-  0%, 32%, 56%, 100% { opacity: 0; }
-  36%, 52% { opacity: 1; }
+  0%, 23%, 40%, 100% { opacity: 0; }
+  26%, 38% { opacity: 1; }
 }
 @keyframes scan-original {
-  0%, 34%, 100% { opacity: 0; }
-  38%, 96% { opacity: 1; }
+  0%, 25%, 100% { opacity: 0; }
+  28%, 96% { opacity: 1; }
 }
 @keyframes scan-result {
-  0%, 54%, 100% { opacity: 0; }
-  58%, 96% { opacity: 1; }
+  0%, 39%, 100% { opacity: 0; }
+  42%, 96% { opacity: 1; }
+}
+@keyframes scan-scroll {
+  0%, 57%, 100% { transform: translateY(0); }
+  64%, 95% { transform: translateY(-50%); }
+}
+@keyframes scan-memo {
+  0%, 65%, 100% { clip-path: inset(0 100% 0 0); }
+  71%, 96% { clip-path: inset(0); }
+}
+@keyframes scan-checked {
+  0%, 73%, 100% { opacity: 0; }
+  75%, 96% { opacity: 1; }
+}
+@keyframes scan-tap {
+  0%, 77%, 84%, 100% { opacity: 0; transform: scale(1.3); }
+  80%, 81% { opacity: 1; transform: scale(.85); }
+}
+@keyframes scan-saved {
+  0%, 82%, 100% { opacity: 0; }
+  85%, 96% { opacity: 1; }
+}
+
+/* Reopen the saved record, check the back and return to the front. */
+.demo-cabinet, .demo-back, .demo-designer, .demo-decorated, .demo-gift {
+  opacity: 0;
+}
+.demo-cabinet { animation-name: cabinet-list; }
+.demo-back { animation-name: cabinet-back; }
+[data-demo="cabinet"] .landing-tap { left: 26%; top: 32%; animation-name: cabinet-tap; }
+[data-demo="cabinet"] .second-tap { left: 74%; top: 67%; animation-name: cabinet-flip; }
+
+@keyframes cabinet-list {
+  0%, 23%, 100% { opacity: 1; }
+  28%, 95% { opacity: 0; }
+}
+@keyframes cabinet-tap {
+  0%, 14%, 25%, 100% { opacity: 0; transform: scale(1.3); }
+  19%, 21% { opacity: 1; transform: scale(.85); }
+}
+@keyframes cabinet-back {
+  0%, 53%, 79%, 100% { opacity: 0; }
+  57%, 75% { opacity: 1; }
+}
+@keyframes cabinet-flip {
+  0%, 44%, 55%, 100% { opacity: 0; transform: scale(1.3); }
+  49%, 51% { opacity: 1; transform: scale(.85); }
+}
+
+/* The next phone starts on the very same record and scrolls to its export controls. */
+.record-example { container-type: inline-size; }
+[data-demo="share"] .demo-detail { animation-name: share-scroll; }
+[data-demo="share"] .landing-tap { left: 59%; top: 51%; animation-name: share-open; }
+[data-demo="share"] .second-tap { left: 80%; top: 82%; animation-name: share-pick; }
+.demo-designer { animation-name: share-design; }
+.demo-decorated { animation-name: share-decorate; }
+.demo-gift { animation-name: share-message; }
+.demo-card { animation-name: share-finish; }
+
+@keyframes share-scroll {
+  0%, 9%, 80%, 100% { transform: translateY(0); }
+  18%, 66% { transform: translateY(calc(100cqw * 4 / 3 - 100%)); }
+}
+@keyframes share-open {
+  0%, 22%, 29%, 100% { opacity: 0; transform: scale(1.3); }
+  25%, 26% { opacity: 1; transform: scale(.85); }
+}
+@keyframes share-design {
+  0%, 27%, 77%, 100% { opacity: 0; }
+  30%, 74% { opacity: 1; }
+}
+@keyframes share-pick {
+  0%, 36%, 43%, 100% { opacity: 0; transform: scale(1.3); }
+  39%, 40% { opacity: 1; transform: scale(.85); }
+}
+@keyframes share-decorate {
+  0%, 41%, 77%, 100% { opacity: 0; }
+  44%, 74% { opacity: 1; }
+}
+@keyframes share-message {
+  0%, 54%, 77%, 100% { opacity: 0; }
+  57%, 74% { opacity: 1; }
+}
+@keyframes share-finish {
+  0%, 69%, 100% { opacity: 0; transform: scale(.96); }
+  73%, 97% { opacity: 1; transform: scale(1); }
 }

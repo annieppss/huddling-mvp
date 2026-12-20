@@ -6,7 +6,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { ScanExample } from "./scan-example";
 
 interface LandingPhoneProps {
-  frames: "scan" | readonly [string, string, string];
+  demo: "scan" | "cabinet" | "share";
   label: string;
 }
 
@@ -18,9 +18,9 @@ function subscribeToMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export function LandingPhone({ frames, label }: LandingPhoneProps) {
+export function LandingPhone({ demo, label }: LandingPhoneProps) {
   const phone = useRef<HTMLDivElement>(null);
-  const visible = useInView(phone, { margin: frames === "scan" ? "0px 0px -160px" : "0px" });
+  const visible = useInView(phone, { margin: "0px 0px -160px" });
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => window.matchMedia(motionPreference).matches,
@@ -34,30 +34,14 @@ export function LandingPhone({ frames, label }: LandingPhoneProps) {
     <div className="relative mx-auto w-full max-w-[376px]">
       <div
         ref={phone}
-        aria-hidden={frames !== "scan"}
+        data-demo={demo}
         className="landing-phone mx-auto overflow-hidden border-foreground bg-background"
         data-static={showStill}
         data-playing={visible && !paused}
       >
         <div className="mx-auto my-2 h-5 w-20 rounded-full bg-foreground" />
         <div className="relative aspect-[3/4] overflow-hidden">
-          {frames === "scan" ? (
-            <ScanExample />
-          ) : (
-            <>
-              {frames.map((frame) => (
-                <Image
-                  key={frame}
-                  src={`/landing/${frame}.png`}
-                  alt=""
-                  fill
-                  unoptimized
-                  className="landing-frame bg-background object-contain"
-                />
-              ))}
-              <span data-target={frames[0]} className="landing-tap absolute size-8 rounded-full border-2 border-foreground bg-background/60" />
-            </>
-          )}
+          {demo === "scan" ? <ScanExample /> : <RecordExample demo={demo} />}
         </div>
       </div>
       <button
@@ -71,5 +55,33 @@ export function LandingPhone({ frames, label }: LandingPhoneProps) {
         </svg>
       </button>
     </div>
+  );
+}
+
+function RecordExample({ demo }: { demo: "cabinet" | "share" }) {
+  const cabinet = demo === "cabinet";
+  const frames = cabinet ? ["cabinet", "back"] : ["designer", "decorated", "gift"];
+
+  return (
+    <>
+      <p className="sr-only">
+        {cabinet
+          ? "내 약장에서 사나 아이크림을 눌러 저장한 앞뒷면 사진과 제품명을 확인해요."
+          : "분류 근거를 고르고 컬렉션 프레임에 람이와 병아리 스티커, 엄마에게 전할 말을 넣어 공유 카드를 만들어요."}
+      </p>
+      <div aria-hidden="true" className="record-example absolute inset-0">
+        <Image className="demo-detail absolute top-0 w-full" src="/landing/sana-scroll.webp" width={780} height={2846} alt="" unoptimized />
+        {frames.map(frame => (
+          <Image key={frame} src={`/landing/sana-${frame}.webp`} alt="" fill unoptimized className={`demo-${frame}`} />
+        ))}
+        {!cabinet && (
+          <div className="demo-card absolute inset-0 grid place-items-center bg-surface">
+            <Image src="/landing/sana-card.webp" width={560} height={939} alt="" unoptimized className="w-3/4 rounded-lg shadow-md" />
+          </div>
+        )}
+        <span className="landing-tap" />
+        <span className="landing-tap second-tap" />
+      </div>
+    </>
   );
 }
