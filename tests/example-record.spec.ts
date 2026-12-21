@@ -136,7 +136,9 @@ test("the example cannot replace an existing cabinet entry, even after reloading
   await page.goto("/cards/new", { waitUntil: "networkidle" });
   await page.locator("#card-photo").setInputFiles("public/igemwoyak-wordmark.png");
   await page.locator('input[name="name"]').fill("기존 기록");
-  await page.getByRole("button", { name: "저장", exact: true }).tap();
+  const save = page.getByRole("button", { name: "내 약장에 저장", exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.tap();
   const list = page.getByRole("list", { name: "저장한 모약기록" });
   await expect(list.getByRole("link", { name: /기존 기록/ })).toBeVisible();
   await page.getByRole("button", { name: "마이페이지" }).tap();

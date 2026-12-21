@@ -1,6 +1,7 @@
 import { useLabelTranslation } from "@/app/cards/use-label-translation";
 import { toggleCloudTranslation, useCloudTranslation } from "@/app/cards/cloud-translation";
 import { useId, useMemo, useState } from "react";
+import type { ToggleEvent } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
 import { PHOTO_LABELS } from "@/app/cards/card.types";
@@ -10,7 +11,7 @@ import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 import { ProductLookup } from "./product-lookup";
 import { PRODUCT_KINDS, productKind } from "./product-title";
-import { OfficialSearch, useOfficialSearch } from "@/app/cards/official-search";
+import { OfficialSearch, OfficialSearchResult, useOfficialSearch } from "@/app/cards/official-search";
 import { useDrugGuide } from "./use-drug-guide";
 import type { Product } from "@/app/api/products/catalogue";
 
@@ -40,6 +41,11 @@ export function readCardFields(form: FormData): MedicineCardFields {
       CARD_SOURCES.find((source) => source === form.get("source")) ??
       CARD_SOURCES[0],
   };
+}
+
+function revealPanel(event: ToggleEvent<HTMLDetailsElement>) {
+  const panel = event.currentTarget;
+  if (panel.open) panel.scrollIntoView({ block: "nearest" });
 }
 
 export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: LabelScan }) {
@@ -109,56 +115,98 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
     return <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{source} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
   }
 
+  const creating = !card;
+  const inputs = optionalFields.map(([name, label, hint]) => (
+    <div key={name}>
+      <label className="block font-semibold">
+        {label} <span className="font-normal text-muted">(선택)</span>{badge(name)}
+        {name === "name" ? (
+          <input className="field font-medium" name={name} value={value(name)} placeholder={hint}
+            onChange={event => edit(name, event.target.value)} />
+        ) : (
+          <textarea className="field resize-y font-medium [field-sizing:content] max-h-52" rows={1} name={name}
+            value={value(name)} placeholder={hint} onChange={event => edit(name, event.target.value)} />
+        )}
+      </label>
+      {name === "name" && originalName && <input type="hidden" name="originalName" value={originalName} />}
+      {name === "name" && storedOriginal && (
+        <p className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">원문 · {storedOriginal}</p>
+      )}
+      <TranslationHint field={name === "name" ? "제품명" : label} translation={translations[name]} />
+      {name !== "name" && <TranslationHint field={label} translation={brandTranslations[name]} official />}
+    </div>
+  ));
+  const settings = (
+    <>
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-base font-bold">
+        한국어 자동 번역
+        <input type="checkbox" role="switch" checked={cloud}
+          className="h-[26px] w-11 shrink-0 appearance-none rounded-full bg-line p-[3px] after:block after:size-5 after:rounded-full after:bg-background checked:bg-brand checked:after:translate-x-[18px]"
+          onChange={event => toggleCloudTranslation(event.currentTarget.checked)} />
+      </label>
+      <p className="text-muted">켜면 제품명·용도·쓰는 법 중 번역이 필요한 문구만 Microsoft Azure에 보내요. 사진과 직접 쓴 내용은 보내지 않아요.</p>
+      {!(quota || unconfigured) && (
+        <p className="mt-1 font-medium text-brand-ink" aria-live="polite">
+          {cloud ? "이 브라우저에서 다음 스캔에도 자동으로 번역해요." : "지금은 기기에서만 번역해요."}
+        </p>
+      )}
+      {(creating || (canSearch && !selected)) && <OfficialSearch search={search} />}
+    </>
+  );
+
+  const lookup = scan?.pages && scan.codes && canSearch && !search.pending && !search.product && (
+    <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
+      selected={selected?.product} guideStatus={drug?.status} suggested={suggested}
+      onSelect={product => setSelection(product ? {
+        pages: scan.pages, product: { ...product }, value: product.name, index: -1,
+      } : undefined)} />
+  );
+
   return (
     <>
-      {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
+      {scan && <LabelScanStatus scan={scan} compact={creating} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
+      {creating && inputs[0]}
       {scan && (
-        <section className="rounded-2xl border border-line-subtle px-4 pb-3 pt-1 text-sm leading-relaxed break-keep">
-          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-base font-bold">
-            한국어 자동 번역
-            <input type="checkbox" role="switch" checked={cloud}
-              className="h-[26px] w-11 shrink-0 appearance-none rounded-full bg-line p-[3px] after:block after:size-5 after:rounded-full after:bg-background checked:bg-brand checked:after:translate-x-[18px]"
-              onChange={event => toggleCloudTranslation(event.currentTarget.checked)} />
-          </label>
-          <p className="text-muted">켜면 제품명·용도·쓰는 법 중 번역이 필요한 문구만 Microsoft Azure에 보내요. 사진과 직접 쓴 내용은 보내지 않아요.</p>
-          <p className="mt-1 font-medium text-brand-ink" aria-live="polite">
-            {quota ? "이번 달 무료 번역량을 다 썼어요. 기기에서 번역하고 어려운 부분은 원문으로 남겨요."
-              : unconfigured ? "지금은 Azure에 연결할 수 없어요. 기기에서 번역하고 어려운 부분은 원문으로 남겨요."
-              : cloud ? "이 브라우저에서 다음 스캔에도 자동으로 번역해요." : "지금은 기기에서만 번역해요."}
-          </p>
-          {results.some(item => item?.translated) && (
-            <p className="mt-1 text-muted">번역이 틀릴 수 있어요. 약의 용법과 용량은 설명서나 약사에게 확인해 주세요.</p>
+        <section className={`space-y-2 text-sm leading-relaxed break-keep ${creating ? "" : "rounded-2xl border border-line-subtle px-4 pt-1 pb-3"}`}>
+          {creating ? (
+            <details onToggle={revealPanel} className="group scroll-mb-24 rounded-2xl border border-line-subtle px-3 open:pb-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2 min-h-11 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
+                  <strong className="text-[15px]">번역·검색 설정</strong>
+                  <span className="text-[13px] text-muted">{cloud ? "자동 번역 켜짐" : "기기 번역"} · 자동 검색 {search.enabled ? "켜짐" : "꺼짐"}</span>
+                </span>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 group-open:rotate-180">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <div className="border-t border-line-subtle pt-1">{settings}</div>
+            </details>
+          ) : settings}
+          {(quota || unconfigured) && (
+            <p role="status" className="font-medium text-brand-ink">
+              {quota ? "이번 달 무료 번역량을 다 썼어요." : "지금은 Azure에 연결할 수 없어요."} 기기에서 번역하고 어려운 부분은 원문으로 남겨요.
+            </p>
           )}
-          {canSearch && !selected && <OfficialSearch search={search} suggested={suggested} />}
+          {results.some(item => item?.translated) && (
+            <p className="text-muted">번역이 틀릴 수 있어요. 약의 용법과 용량은 설명서나 약사에게 확인해 주세요.</p>
+          )}
+          {canSearch && !selected && <OfficialSearchResult search={search} suggested={suggested} />}
         </section>
       )}
-      {scan?.pages && scan.codes && canSearch && !search.pending && !search.product && (
-        <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
-          selected={selected?.product} guideStatus={drug?.status} suggested={suggested}
-          onSelect={product => setSelection(product ? {
-            pages: scan.pages, product: { ...product }, value: product.name, index: -1,
-          } : undefined)} />
-      )}
-      {optionalFields.map(([name, label, hint]) => (
-        <div key={name}>
-          <label className="block font-semibold">
-            {label} <span className="font-normal text-muted">(선택)</span>{badge(name)}
-            {name === "name" ? (
-              <input className="field font-medium" name={name} value={value(name)} placeholder={hint}
-                onChange={event => edit(name, event.target.value)} />
-            ) : (
-              <textarea className="field resize-y font-medium [field-sizing:content] max-h-52" rows={1} name={name}
-                value={value(name)} placeholder={hint} onChange={event => edit(name, event.target.value)} />
-            )}
-          </label>
-          {name === "name" && originalName && <input type="hidden" name="originalName" value={originalName} />}
-          {name === "name" && storedOriginal && (
-            <p className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">원문 · {storedOriginal}</p>
-          )}
-          <TranslationHint field={name === "name" ? "제품명" : label} translation={translations[name]} />
-          {name !== "name" && <TranslationHint field={label} translation={brandTranslations[name]} official />}
-        </div>
-      ))}
+      {lookup && creating && !scan?.codes?.some(codes => codes.length) ? (
+        <details onToggle={revealPanel} className="group scroll-mb-24">
+          <summary className="btn-secondary w-full cursor-pointer gap-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{selected ? "선택한 제품 정보" : "제품명으로 직접 찾기"}</span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-open:rotate-180">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <div className="mt-2">{lookup}</div>
+        </details>
+      ) : lookup}
+      {creating ? inputs.slice(1) : inputs}
       <div>
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 font-semibold">
           유통기한을 몰라요

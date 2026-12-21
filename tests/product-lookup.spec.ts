@@ -39,6 +39,7 @@ test("a newly discovered brand uses on-device Korean translation only for untouc
   const purpose = page.locator("textarea[name=purpose]");
   await purpose.fill("직접 지운 값");
   await purpose.fill("");
+  await page.getByText("제품명으로 직접 찾기").tap();
   await page.getByRole("button", { name: "이름으로 검색" }).tap();
   await page.getByRole("button", { name: "이 제품이 맞아요" }).tap();
   await expect(page.locator("textarea[name=instructions]")).toHaveValue("손에 펴 발라요.");
@@ -76,7 +77,9 @@ test("automatic name search needs separate consent, ignores edits and checks bar
   });
   await scan(page, [[code]]);
   expect(sent).toEqual([]);
+  await page.getByText("번역·검색 설정").tap();
   await page.getByRole("switch",{name:"제품 정보 자동 검색"}).check();
+  await page.getByText("번역·검색 설정").tap();
   await expect(page.getByText(/같은 제품의 공식 안내를 확인하지/)).toBeVisible();
   await expect(page.locator("[name=instructions]")).toBeEmpty();
   await page.locator("input[name=name]").fill("직접 쓴 이름");
@@ -95,7 +98,9 @@ test("a late guide fills only untouched fields, removing a photo clears automati
     }], links: [], unavailable:false } });
   });
   await scan(page, [[]]);
+  await page.getByText("번역·검색 설정").tap();
   await page.getByRole("switch",{name:"제품 정보 자동 검색"}).check();
+  await page.getByText("번역·검색 설정").tap();
   await page.locator("[name=purpose]").fill("내가 적은 용도");
   release();
   await expect(page.locator("[name=instructions]")).toHaveValue("공식 설명");
@@ -217,6 +222,7 @@ test("only the confirmed drug receives its own editable guide and saving require
     return route.fulfill({ json: body.itemSeq ? guide : { products: [other, drug], links: [], unavailable: false } });
   });
   await scan(page, [[]]);
+  await page.getByText("제품명으로 직접 찾기").tap();
   await page.getByRole("button", { name: "이름으로 검색" }).tap();
   const confirm = page.getByRole("checkbox", { name: /자동 입력된/ });
   const purpose = page.locator("textarea[name=purpose]");
@@ -235,7 +241,14 @@ test("only the confirmed drug receives its own editable guide and saving require
   await expect(page.getByRole("switch", { name: "유통기한을 몰라요" })).toBeChecked();
   await expect(confirm).not.toBeChecked();
   await expect(confirm).toHaveJSProperty("required", true);
+  const save = page.getByRole("button", { name: "내 약장에 저장" });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.tap();
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/대조한 뒤 체크/)).toBeVisible();
   await confirm.check();
+  await expect(page.getByText(/대조한 뒤 체크/)).toBeHidden();
   await instructions.fill("직접 고친 쓰는 법");
   await expect(confirm).not.toBeChecked();
   await page.getByRole("button", { name: "선택 취소" }).tap();

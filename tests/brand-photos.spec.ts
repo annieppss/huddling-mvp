@@ -27,11 +27,15 @@ for (const item of cases) {
       if (request.url().endsWith("/api/products")) queries.push(request.postDataJSON());
     });
     await page.goto("/cards/new", {waitUntil:"networkidle"});
+    await page.getByText("번역·검색 설정").tap();
     const toggle = page.getByRole("switch", {name:"제품 정보 자동 검색"});
     await expect(toggle).not.toBeChecked();
     await toggle.check();
     await page.reload({waitUntil:"networkidle"});
+    await expect(page.getByText(/자동 검색 켜짐/)).toBeVisible();
+    await page.getByText("번역·검색 설정").tap();
     await expect(toggle).toBeChecked();
+    await page.getByText("번역·검색 설정").tap();
     const response = page.waitForResponse("**/api/products", {timeout:110_000});
     await page.locator("#card-photo").setInputFiles(item.files);
     expect((await (await response).json()).products[0]).toMatchObject({source:"브랜드 공식", live:true, viaDaum:true});
@@ -70,6 +74,8 @@ for (const item of cases) {
     if (item.product === "Caudalie") {
       await expect(page.getByText(/읽은 바코드 · 3522931033614/)).toBeVisible();
       await page.getByRole("button", { name: "제품명으로 검색" }).tap();
+    } else {
+      await page.getByText("제품명으로 직접 찾기").tap();
     }
     await expect(page.getByRole("textbox", { name: "제품명으로 검색" })).toHaveValue(item.query);
     expect(requests).toEqual([]);

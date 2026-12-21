@@ -13,7 +13,10 @@ const labels = [
 
 const toggle = (page: Page) => page.getByRole("switch", { name: "한국어 자동 번역" });
 const usage = (page: Page) => page.locator("textarea[name=instructions]");
-const open = (page: Page) => page.goto("/cards/new", { waitUntil: "networkidle" });
+async function open(page: Page) {
+  await page.goto("/cards/new", { waitUntil: "networkidle" });
+  await page.getByText("번역·검색 설정").tap();
+}
 const upload = (page: Page) => page.locator("#card-photo").setInputFiles("public/igemwoyak-wordmark.png");
 
 async function mockScan(page: Page, lines: string[]) {
@@ -117,9 +120,11 @@ test("only consenting fields are sent and repeated readings reuse the tab cache"
   await expect(usage(page)).toHaveValue(replacements.instructions);
   expect(sent).toHaveLength(3);
   await page.reload({waitUntil:"networkidle"});
+  await page.getByText("번역·검색 설정").tap();
   await expect(toggle(page)).toBeChecked();
   await toggle(page).uncheck();
   await page.reload({waitUntil:"networkidle"});
+  await page.getByText("번역·검색 설정").tap();
   await expect(toggle(page)).not.toBeChecked();
 });
 
@@ -191,6 +196,7 @@ test("only a selected brand guide can fill missing fields and it retains both or
   await mockScan(page, ["제품명: 루미"]);
   await toggle(page).check();
   await upload(page);
+  await page.getByText("제품명으로 직접 찾기").tap();
   await page.getByRole("button",{name:"이름으로 검색"}).tap();
   await expect(usage(page)).toBeEmpty();
   await page.getByRole("button",{name:"이 제품이 맞아요"}).tap();

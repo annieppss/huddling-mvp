@@ -101,9 +101,7 @@ export function useOfficialSearch(scan?: LabelScan) {
   };
 }
 
-export function OfficialSearch({ search, suggested }: {
-  search: ReturnType<typeof useOfficialSearch>; suggested: string[];
-}) {
+export function OfficialSearch({ search }: { search: ReturnType<typeof useOfficialSearch> }) {
   return (
     <div className="mt-3 border-t border-line-subtle pt-2">
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-base font-bold">
@@ -113,22 +111,30 @@ export function OfficialSearch({ search, suggested }: {
           className="h-[26px] w-11 shrink-0 appearance-none rounded-full bg-line p-[3px] after:block after:size-5 after:rounded-full after:bg-background checked:bg-brand checked:after:translate-x-[18px]" />
       </label>
       <p className="text-muted">켜면 사진에서 읽은 제품명만 다음에 보내요. 브랜드 공식 안내와 일치할 때 용도와 쓰는 법의 빈칸을 채워요.</p>
-      <div role="status" className="font-medium text-brand-ink">
-        {search.pending && <div className="flex items-center justify-between gap-2">
-          다음에서 공식 안내를 찾고 있어요…
-          <button type="button" className="min-h-11 shrink-0 underline" onClick={search.skip}>건너뛰기</button>
-        </div>}
-        {search.message && <p className="mt-2">{search.message}</p>}
-        {search.product && <div className="mt-3 rounded-xl bg-tint p-3">
-          <p className="font-bold">브랜드 공식 안내를 확인했어요</p>
-          <p className="mt-1 text-foreground">{search.product.detail}</p>
-          {!!suggested.length && <p className="mt-1">{suggested.join("·")} 항목을 채웠어요.</p>}
-          <div className="flex flex-wrap justify-between gap-x-3">
-            <a className="inline-flex min-h-11 items-center underline" href={search.product.url} target="_blank" rel="noreferrer">브랜드 공식 안내 보기 ↗</a>
-            <button className="min-h-11 text-foreground" type="button" onClick={search.skip}>적용 취소</button>
-          </div>
-        </div>}
-      </div>
+    </div>
+  );
+}
+
+export function OfficialSearchResult({ search, suggested }: {
+  search: ReturnType<typeof useOfficialSearch>; suggested: string[];
+}) {
+  if (!search.pending && !search.message && !search.product) return null;
+  return (
+    <div role="status" className="font-medium text-brand-ink">
+      {search.pending && <div className="flex items-center justify-between gap-2">
+        다음에서 공식 안내를 찾고 있어요…
+        <button type="button" className="min-h-11 shrink-0 underline" onClick={search.skip}>건너뛰기</button>
+      </div>}
+      {search.message && <p className="mt-2">{search.message}</p>}
+      {search.product && <div className="mt-3 rounded-xl bg-tint p-3">
+        <p className="font-bold">브랜드 공식 안내를 확인했어요</p>
+        <p className="mt-1 text-foreground">{search.product.detail}</p>
+        {!!suggested.length && <p className="mt-1">{suggested.join("·")} 항목을 채웠어요.</p>}
+        <div className="flex flex-wrap justify-between gap-x-3">
+          <a className="inline-flex min-h-11 items-center underline" href={search.product.url} target="_blank" rel="noreferrer">브랜드 공식 안내 보기 ↗</a>
+          <button className="min-h-11 text-foreground" type="button" onClick={search.skip}>적용 취소</button>
+        </div>
+      </div>}
     </div>
   );
 }

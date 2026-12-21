@@ -21,6 +21,7 @@ async function checkedPhoto(file: File) {
 
 type Props<T extends PhotoSource> = {
   photos: readonly T[];
+  compact?: boolean;
   input?: RefObject<HTMLInputElement | null>;
   onChange: (photos: (T | Blob)[]) => void;
   checking: boolean;
@@ -58,7 +59,7 @@ function Preview({ source, side }: { source: PhotoSource; side: string }) {
 
 const inputIds = ["card-front-replacement", "card-back-photo", "card-extra-photo"];
 
-export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, checking, onChecking }: Props<T>) {
+export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, checking, onChecking, compact }: Props<T>) {
   // A file chosen before React attaches onChange would be lost during hydration.
   const ready = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const [error, setError] = useState("");
@@ -121,7 +122,7 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
         <PhotoIcon />
         <span className="font-bold">{!ready ? "사진첩 준비 중…" : photos.length ? "사진첩에서 전체 다시 선택" : "사진첩에서 선택"}</span>
         <span id="album-limit" className="text-sm font-normal text-muted">
-          {photos.length ? "최대 3장" : "한 번에 최대 3장까지 고를 수 있어요."}
+          {photos.length ? "최대 3장" : compact ? "최대 3장 · 첫 사진이 대표 사진이에요" : "한 번에 최대 3장까지 고를 수 있어요."}
         </span>
         {ready && <input ref={input} id="card-photo" type="file" multiple accept={types.join(",")}
           aria-label={photos.length ? "사진첩에서 전체 다시 선택" : "사진첩에서 선택"}
@@ -133,7 +134,7 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
           {PHOTO_LABELS.slice(0, photos.length + 1).map((side, index) => {
             const source = photos[index];
             if (!source) return (
-              <label key={side} className="relative flex min-h-36 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line bg-surface text-center text-sm focus-within:outline-2 focus-within:outline-sky">
+              <label key={side} className={`relative flex ${compact ? "min-h-28" : "min-h-36"} flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line bg-surface text-center text-sm focus-within:outline-2 focus-within:outline-sky`}>
                 <PhotoIcon />
                 <span className="font-semibold">{index === 1 ? "뒷면 추가" : "사진 추가"}</span>
                 <span className="text-xs text-muted">{index === 1 ? "최대 2장" : "설명서 등"}</span>
@@ -142,7 +143,7 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
             );
             return (
               <div key={side} className="overflow-hidden rounded-2xl border border-line-subtle bg-surface">
-                <div className="relative h-28 sm:h-44">
+                <div className={compact ? "relative h-17 sm:h-28" : "relative h-28 sm:h-44"}>
                   <Preview source={source} side={side} />
                   <button type="button" aria-label={side + " 빼기"} className="absolute top-0 right-0 grid size-11 place-items-center"
                     onClick={() => { setError(""); onChange(photos.filter((_, i) => i !== index)); }}>
@@ -171,8 +172,10 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
           {photos.length === 3 && <button type="button" className="min-h-11 rounded-lg px-1" onClick={() => swap(1, 2)}>뒷면과 3번째 바꾸기</button>}
         </div>
       )}
-      <p id="photo-hint" className="mt-2 text-sm break-keep text-muted">
-        {photos.length ? "×로 사진을 빼면 남은 사진만 반영해요. 약장과 공유 카드에는 첫 사진이 보여요." : "앞면, 뒷면, 설명서 순서로 골라 주세요. 첫 사진이 대표 사진이 돼요. JPEG, PNG, WebP · 한 장당 최대 10MB"}
+      <p id="photo-hint" className={`text-sm break-keep text-muted ${compact ? "mt-1" : "mt-2"}`}>
+        {compact ? (photos.length ? "첫 사진이 대표로 보여요. ×를 누르면 사진을 빼요." :
+          <>앞면, 뒷면, 설명서 순으로 골라 주세요.<br />JPEG, PNG, WebP · 한 장당 최대 10MB</>)
+          : photos.length ? "×로 사진을 빼면 남은 사진만 반영해요. 약장과 공유 카드에는 첫 사진이 보여요." : "앞면, 뒷면, 설명서 순서로 골라 주세요. 첫 사진이 대표 사진이 돼요. JPEG, PNG, WebP · 한 장당 최대 10MB"}
       </p>
       {checking && <p role="status" className="mt-2 text-sm text-muted">사진을 열고 있어요.</p>}
       {error && <p role="alert" className="mt-2 text-sm font-medium text-danger">{error}</p>}
