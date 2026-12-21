@@ -89,10 +89,11 @@ function CardPreview({ preview, art, position, move, expanded, toggle, ready, di
         </div>
       </div>
       {!expanded && (
-        <button type="button" className="preview-zoom" aria-label="크게 보기" onClick={toggle}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <button type="button" className="preview-zoom" disabled={!ready} onClick={toggle}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6M10 7v6" />
           </svg>
+          확대
         </button>
       )}
     </>
@@ -160,7 +161,6 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
 
   function updateStyle(changes: Partial<CardStyle>) {
     onChange({ ...style, ...changes });
-    if (changes.sticker || changes.frame) preview.current?.scrollTo(0, 0);
   }
 
   function dismiss() {
@@ -170,7 +170,7 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
 
   return (
     <dialog ref={openDesigner} aria-labelledby="designer-title" data-dark={dark}
-      data-expanded={expanded} data-large={large} className="card-designer"
+      data-expanded={expanded} className="card-designer"
       onCancel={event => {
         event.preventDefault();
         dismiss();
@@ -212,7 +212,6 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
             {tools.map((label, index) =>
               <button type="button" key={label} aria-pressed={tool === index} disabled={disabled} onClick={() => {
                 setTool(index);
-                if (index === 2 || index === 0) preview.current?.scrollTo(0, 0);
               }}>{label}</button>
             )}
           </div>
@@ -274,7 +273,7 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
         </div>}
       </div>
       {!expanded && <footer>
-        <p>{art && !failed && moreBelow ? "카드를 아래로 스크롤하면 끝까지 볼 수 있어요." : "사진과 설명을 한 장으로 저장해요."}</p>
+        <p>글자가 작으면 카드를 눌러 확대해 보세요.</p>
         {actions}
       </footer>}
     </dialog>
