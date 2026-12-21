@@ -2,10 +2,10 @@ import { PHOTO_LABELS } from "@/app/cards/card.types";
 import type { LabelScan } from "@/app/cards/use-label-scan";
 
 export function LabelScanStatus({ scan, filled, partialName }: { scan: LabelScan; filled: number; partialName: boolean }) {
-  const { count, busy, failed, progress, korean, vietnamese, pages } = scan;
+  const { count, busy, failed, progress, korean, pack, pages } = scan;
   if (!count) return (
     <p className="text-sm break-keep text-muted">
-      사진을 고르면 이 기기에서 자동으로 스캔해요. 번역할 수 있는 제품명과 용도는 한국어로 채워요. 포장과 비교한 뒤 수정할 수 있어요.
+      사진을 고르면 이 기기에서 글자를 읽어요. 자동 입력된 내용은 포장과 비교하고 수정할 수 있어요.
     </p>
   );
   if (!busy && !failed && !pages) return (
@@ -15,7 +15,7 @@ export function LabelScanStatus({ scan, filled, partialName }: { scan: LabelScan
   const hasText = pages?.some(page => page.some(item => item.text.trim()));
   const hasReadings = scan.readings && Object.keys(scan.readings).length > 0;
   const title = busy
-    ? vietnamese ? "베트남어를 확인하고 있어요" : korean ? "한글을 확인하고 있어요" : progress === undefined ? "스캔을 준비하고 있어요" : PHOTO_LABELS[progress] + " 스캔 중"
+    ? pack ? (pack === "tha" ? "태국어를 확인하고 있어요" : "베트남어를 확인하고 있어요") : korean ? "한글을 확인하고 있어요" : progress === undefined ? "스캔을 준비하고 있어요" : PHOTO_LABELS[progress] + " 스캔 중"
     : failed ? "사진을 읽지 못했어요"
     : partialName && filled === 1 ? "이름 일부만 읽었어요"
     : filled ? filled + "개 항목을 채웠어요"

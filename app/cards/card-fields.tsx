@@ -1,4 +1,5 @@
 import { useLabelTranslation } from "@/app/cards/use-label-translation";
+import { toggleCloudTranslation, useCloudTranslation } from "@/app/cards/cloud-translation";
 import { useId, useMemo, useState } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
@@ -57,22 +58,28 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   }
   const nameReading = reading("name");
   const purpose = reading("purpose");
+  const instructions = reading("instructions");
+  const cloud = useCloudTranslation();
   function pageText(index?: number) {
     return index === undefined ? "" : scan?.pages?.[index]?.map(item => item.text).join("\n") ?? "";
   }
   const nameTranslation = useLabelTranslation("name", selected?.product.source === "식약처" ? undefined : nameReading,
-    selected ? "" : pageText(nameReading?.index));
-  const purposeTranslation = useLabelTranslation("purpose", purpose, pageText(purpose?.index));
-  const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: undefined, expiryDate: undefined };
+    selected ? "" : pageText(nameReading?.index), cloud);
+  const purposeTranslation = useLabelTranslation("purpose", purpose, pageText(purpose?.index), cloud);
+  const usageTranslation = useLabelTranslation("instructions", instructions, pageText(instructions?.index), cloud);
+  const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: usageTranslation, expiryDate: undefined };
   const storedOriginal = edits.name === undefined ? card?.originalName : undefined;
   const originalName = nameTranslation?.translated ? nameReading?.value : storedOriginal;
   function needsGuide(key: "purpose" | "instructions") {
     return edits[key] === undefined && !card?.[key] && !reading(key);
   }
   const brandTranslations = {
-    purpose: useBrandTranslation(needsGuide("purpose") ? brand : undefined, "purpose"),
-    instructions: useBrandTranslation(needsGuide("instructions") ? brand : undefined, "instructions"),
+    purpose: useBrandTranslation(needsGuide("purpose") ? brand : undefined, "purpose", cloud),
+    instructions: useBrandTranslation(needsGuide("instructions") ? brand : undefined, "instructions", cloud),
   };
+  const results = [...Object.values(translations), ...Object.values(brandTranslations)];
+  const quota = results.some(item => item?.quota);
+  const translating = results.some(item => item?.pending);
   function fromGuide(key: ScanField) {
     if ((key !== "purpose" && key !== "instructions") || !needsGuide(key)) return;
     if (brand) return brand.language === "ko" ? brand[key] : brandTranslations[key]?.translated;
@@ -98,6 +105,24 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   return (
     <>
       {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
+      {scan && (
+        <section className="rounded-2xl border border-line-subtle px-4 pb-3 pt-1 text-sm leading-relaxed break-keep">
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-base font-bold">
+            한국어 자동 번역
+            <input type="checkbox" role="switch" checked={cloud}
+              className="h-[26px] w-11 shrink-0 appearance-none rounded-full bg-line p-[3px] after:block after:size-5 after:rounded-full after:bg-background checked:bg-brand checked:after:translate-x-[18px]"
+              onChange={event => toggleCloudTranslation(event.currentTarget.checked)} />
+          </label>
+          <p className="text-muted">켜면 제품명·용도·쓰는 법 중 번역이 필요한 문구만 Microsoft Azure에 보내요. 사진과 직접 쓴 내용은 보내지 않아요.</p>
+          <p className="mt-1 font-medium text-brand-ink" aria-live="polite">
+            {quota ? "이번 달 무료 번역량을 다 썼어요. 기기에서 번역하고 어려운 부분은 원문으로 남겨요."
+              : cloud ? "이 브라우저에서 다음 스캔에도 자동으로 번역해요." : "지금은 기기에서만 번역해요."}
+          </p>
+          {results.some(item => item?.translated) && (
+            <p className="mt-1 text-muted">번역이 틀릴 수 있어요. 약의 용법과 용량은 설명서나 약사에게 확인해 주세요.</p>
+          )}
+        </section>
+      )}
       {scan?.pages && scan.codes && edits.name === undefined && !card?.name && (
         <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
           selected={selected?.product} guideStatus={drug?.status} suggested={suggested}
@@ -152,7 +177,8 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
           <input key={JSON.stringify([selected?.product.url, drug?.status, ...fields.map(key => value(key))])}
             type="checkbox" required className="size-5 shrink-0 accent-brand"
-            ref={input => { input?.setCustomValidity(drug?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요." : ""); }} />
+            ref={input => { input?.setCustomValidity(drug?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요."
+              : translating ? "번역이 끝나면 내용을 확인해 주세요." : ""); }} />
           {brand && suggested.length ? "자동 입력된 내용을 포장과 브랜드 공식 안내에 대조했어요" :
             suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}
         </label>
@@ -186,9 +212,9 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   );
 }
 
-function useBrandTranslation(guide: Product["guide"], key: "purpose" | "instructions") {
+function useBrandTranslation(guide: Product["guide"], key: "purpose" | "instructions", cloud: boolean) {
   const reading = useMemo(() => guide && guide.language !== "ko" ? { value: guide[key], index: -1 } : undefined, [guide, key]);
-  return useLabelTranslation("guide", reading, guide?.language ?? "");
+  return useLabelTranslation("guide", reading, guide?.language ?? "", cloud);
 }
 
 function TranslationHint({ field, translation, official }: { field: string; translation: ReturnType<typeof useLabelTranslation>; official?: boolean }) {
@@ -212,7 +238,7 @@ function TranslationHint({ field, translation, official }: { field: string; tran
             번역 파일 받고 한국어로 보기
           </button>
         </>
-      ) : translation.pending ? "이 기기에서 번역하고 있어요." : official ? "이 기기에서 번역할 수 없어요. 브랜드 공식 안내를 확인해 주세요." :
+      ) : translation.pending ? "한국어로 번역하고 있어요." : official ? "번역을 불러오지 못했어요. 브랜드 공식 안내를 확인해 주세요." :
         "번역할 수 없어 포장 원문을 넣었어요. 확인 후 수정해 주세요."}
     </div>
   );

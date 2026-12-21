@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { LabelReadings } from "@/app/cards/parse-label";
 import { labelLanguage, translateKnownPurpose } from "@/app/cards/translate-purpose";
 import { translateKnownName, validNameTranslation } from "@/app/cards/translate-product-name";
+import { cloudTranslation } from "@/app/cards/cloud-translation";
+import { validKoreanText } from "@/app/cards/translation-policy.mjs";
 
 type Pair = { sourceLanguage: string; targetLanguage: "ko" };
 type TranslatorAPI = {
@@ -12,41 +14,55 @@ type TranslatorAPI = {
   }>;
 };
 type Reading = NonNullable<LabelReadings["purpose"]>;
-type Result = { reading: Reading } & (
+type Result = { reading: Reading; cloud: boolean; quota?: boolean } & (
   | { status: "ready"; text: string }
   | { status: "download"; start: () => void }
   | { status: "unavailable" | "pending" }
 );
 
-export function useLabelTranslation(field: "name" | "purpose" | "guide", reading: Reading | undefined, page: string) {
+export function useLabelTranslation(field: "name" | "purpose" | "instructions" | "guide", reading: Reading | undefined, page: string, cloud: boolean) {
   const [result, setResult] = useState<Result>();
   const [original, setOriginal] = useState<Reading>();
   const text = reading?.value ?? "";
   const known = field === "name" ? translateKnownName(text) : field === "purpose" ? translateKnownPurpose(text) : undefined;
   const language = field === "guide" ? page : labelLanguage(text, page);
+  // A glossary hit may only cover one word in a longer foreign name.
+  const partial = !!known && field === "name" && /[\p{Script=Han}ぁ-ヿ\p{Script=Thai}]|\p{Script=Latin}{3}/u.test(known);
+  const needsTranslation = !!language && (!known || (cloud && partial));
 
   useEffect(() => {
     const api = (globalThis as { Translator?: TranslatorAPI }).Translator;
-    if (!reading || known || !language || !api) return;
+    if (!reading || !needsTranslation || !language) return;
 
-    // Keep both the photos and the detected text on this device. Do not
-    // request a new language pack until the user taps the download button.
     const pair: Pair = { sourceLanguage: language, targetLanguage: "ko" };
     const controller = new AbortController();
     const { signal } = controller;
-    const publish = (next: Result) => { if (!signal.aborted) setResult(next); };
-    const unavailable = () => publish({ reading, status: "unavailable" });
-    const translate = async () => {
+    let quota = false;
+    let deadline: number | undefined;
+    const publish = (next: Result) => {
       if (signal.aborted) return;
-      publish({ reading, status: "pending" });
+      if (next.status !== "pending") window.clearTimeout(deadline);
+      setResult({ ...next, quota });
+    };
+    const unavailable = () => publish({ reading, cloud, status: "unavailable" });
+    const limitWait = (ms: number) => {
+      window.clearTimeout(deadline);
+      deadline = window.setTimeout(() => {
+        unavailable();
+        controller.abort();
+      }, ms);
+    };
+    const translate = async () => {
+      if (signal.aborted || !api) return;
+      limitWait(60_000);
+      publish({ reading, cloud, status: "pending" });
       try {
         const translator = await api.create({ ...pair, signal });
         try {
           if (signal.aborted) return;
           const translated = (await translator.translate(text)).trim();
-          const valid = field === "name" ? validNameTranslation(text, translated) : /[가-힣]/.test(translated)
-            && (field !== "guide" || String(text.match(/\d+(?:[.,]\d+)?/g)) === String(translated.match(/\d+(?:[.,]\d+)?/g)));
-          if (valid) publish({ reading, status: "ready", text: translated });
+          const valid = field === "name" ? validNameTranslation(text, translated) : validKoreanText(text, translated);
+          if (valid) publish({ reading, cloud, status: "ready", text: translated });
           else unavailable();
         } finally {
           translator.destroy();
@@ -55,24 +71,36 @@ export function useLabelTranslation(field: "name" | "purpose" | "guide", reading
         unavailable();
       }
     };
-    async function check(service: TranslatorAPI, source: Reading) {
+    async function check(source: Reading, lang: string) {
+      if (cloud) {
+        const result = await cloudTranslation(field, lang, text, signal);
+        if (signal.aborted) return;
+        if (result?.text) return publish({ reading: source, cloud, status: "ready", text: result.text });
+        quota = !!result?.quota;
+      }
+      if (known || !api) return unavailable();
       try {
-        const availability = await service.availability(pair);
+        limitWait(5000);
+        const availability = await api.availability(pair);
         if (availability === "available") await translate();
         else if (availability === "downloadable" || availability === "downloading") {
-          publish({ reading: source, status: "download", start: translate });
+          publish({ reading: source, cloud, status: "download", start: translate });
         } else unavailable();
       } catch {
         unavailable();
       }
     }
-    void check(api, reading);
-    return () => controller.abort();
-  }, [field, reading, language, text, known]);
+    const timer = window.setTimeout(() => void check(reading, language), cloud ? 180 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(deadline);
+      controller.abort();
+    };
+  }, [field, reading, language, text, known, needsTranslation, cloud]);
 
   if (!reading || (!known && !language)) return;
-  const current = result?.reading === reading ? result : undefined;
-  const korean = known ?? (current?.status === "ready" ? current.text : undefined);
+  const current = result?.reading === reading && result.cloud === cloud ? result : undefined;
+  const korean = current?.status === "ready" ? current.text : known;
   const showKorean = !!korean && original !== reading;
   return {
     language,
@@ -80,6 +108,7 @@ export function useLabelTranslation(field: "name" | "purpose" | "guide", reading
     comparison: showKorean ? text : korean,
     toggle: () => setOriginal(showKorean ? reading : undefined),
     download: current?.status === "download" ? current.start : undefined,
-    pending: current?.status === "pending",
+    pending: needsTranslation && (!current || current.status === "pending"),
+    quota: current?.quota,
   };
 }

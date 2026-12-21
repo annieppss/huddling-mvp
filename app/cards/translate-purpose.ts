@@ -5,8 +5,8 @@ import { handCarePurposes, phraseKey } from "./hand-care.mjs";
 const phrases: Record<string, string[]> = {
   "보습": ["保湿", "保濕", "保湿用", "保湿ケア", "保湿补水", "dưỡng ẩm", "giữ ẩm", "moisturizing", "moisturising", "moisturizer"],
   "피부 보습": ["肌の保湿", "皮膚の保湿", "皮肤保湿", "皮膚保濕", "滋润肌肤", "dưỡng ẩm da", "dưỡng ẩm cho da", "skin moisturizer", "moisturizes skin"],
-  "손 보습": ["手の保湿", "手肌の保湿", "手部保湿", "手部保濕", "dưỡng ẩm da tay", "dưỡng ẩm cho da tay", "hand moisturizer", "moisturizes hands"],
-  "손 관리": ["ハンドケア", "手部护理", "手部護理", "chăm sóc da tay", "hand care"],
+  "손 보습": ["手の保湿", "手肌の保湿", "手部保湿", "手部保濕", "dưỡng ẩm da tay", "dưỡng ẩm cho da tay", "hand moisturizer", "moisturizes hands", "hydratation des mains", "เพิ่มความชุ่มชื้นให้มือ"],
+  "손 관리": ["ハンドケア", "手部护理", "手部護理", "chăm sóc da tay", "hand care", "handpflege", "soin des mains", "ดูแลมือ"],
   "건조한 손 보습": ["乾燥した手肌の保湿", "moisturizes dry hands", "for moisturizing dry hands"],
   "건조한 피부 보습": ["乾燥肌の保湿", "dưỡng ẩm cho da khô", "moisturizes dry skin", "moisturises dry skin"],
   "건조한 피부": ["乾燥肌", "皮肤干燥", "皮膚乾燥", "da khô", "dry skin", "for dry skin"],
@@ -51,14 +51,20 @@ export function translateKnownPurpose(text: string): string | undefined {
 
 export function labelLanguage(text: string, page: string) {
   if (!text || /[가-힣]/.test(text)) return;
+  if (/\p{Script=Thai}/u.test(text)) return "th";
   if (/[ぁ-んァ-ヴ]/.test(text)) return "ja";
   if (/\p{Script=Han}/u.test(text)) {
     if (/[ぁ-んァ-ヴ]|効能|効果|適応症|用量・用法/.test(page)) return "ja";
     return /[應藥證緩膚癢濕療產稱護體劑]/.test(page) ? "zh-Hant" : "zh";
   }
-  // A French label or an accent in a logo is not a Vietnamese language hint.
-  if (/\b(?:cr[eè]me .{0,25}mains|les mains s[eè]ches)\b/iu.test(text)) return "fr";
-  if (/\bhand\b.{0,32}\bcream\b/iu.test(text)) return "en";
-  if (/[ăâđêôơưạ-ỹàáèéìíòóùúỳý]/iu.test(text) || /c[oô]ng\s+d[uụ]ng|ch[iỉ]\s+[dđ][iị]nh|tác\s+dụng|tên\s+(?:sản\s+phẩm|thuốc)/iu.test(page)) return "vi";
-  if (/^[\x20-\x7e\s]+$/.test(text) && /[a-z]{2}/i.test(text)) return "en";
+  // Prefer the words in the actual field to another language on the tube.
+  if (/\b(?:hand\b.{0,32}cream|apply|moisturizes?|for dry|gently|skin care|hand care|nourishes)\b/iu.test(text)) return "en";
+  if (/[ăđơưạ-ỹ]|\b(?:kem|thoa|dùng|dưỡng)\b/iu.test(text)) return "vi";
+  if (/[äöüß]|handcreme|pflege|auftragen|\b(?:haut|auf|und|die|den|das|zweimal|bei|gegen|mit|sanft|salbe)\b/iu.test(text)) return "de";
+  if (/[çœ]|\b(?:cr[eè]me|mains|peau|hydrata\w+|soin|appliquer|appliquez|pour|sur|les|des|avec|visage|s[eé]rum|douleurs)\b/iu.test(text)) return "fr";
+  if (/c[oô]ng\s+d[uụ]ng|ch[iỉ]\s+[dđ][iị]nh|tác\s+dụng|tên\s+(?:sản\s+phẩm|thuốc)|cách dùng/iu.test(page)) return "vi";
+  if (/produktname|anwendung|verwendungszweck|gebrauchsanweisung|inhaltsstoffe|dosierung|wirkung/iu.test(page)) return "de";
+  if (/nom du |bienfaits?|mode d['’ ]|conseils? d['’ ]|utilisation|propriétés|posologie/iu.test(page)) return "fr";
+  if (/[àâèéêëîïôùû]/iu.test(text)) return "fr";
+  if (/\p{Script=Latin}{2}/u.test(text)) return "en";
 }

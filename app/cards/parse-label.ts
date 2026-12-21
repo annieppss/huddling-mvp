@@ -16,6 +16,15 @@ const headings: Record<ScanField, RegExp> = {
   expiryDate: /^(?:유통기한|사용기한|사용기간|유효기한|유효기간|소비기한|사용만료일|使用期限|有効期限|消費期限|賞味期限|有效期至?|hsd\b|hạn\s+sử\s+dụng|exp(?:iry|iration)?(?:\s*date)?\.?(?![a-z])|use\s+by\b|best\s+before\b)/iu,
 };
 
+// Match complete headings. In particular, do not read "contre-indications"
+// or warnings about use as directions.
+const additionalHeadings: Partial<Record<ScanField, RegExp>> = {
+  name: /^(?:nom du (?:produit|m[ée]dicament)|produktname|produktbezeichnung|handelsname|ชื่อผลิตภัณฑ์|ชื่อสินค้า|ชื่อยา)(?=\s|:|$)/iu,
+  purpose: /^(?:bienfaits?|utilisations?|propri[ée]t[ée]s|fonction|anwendungsgebiet(?:e)?|anwendungsbereich|verwendungszweck|wirkung|zweck|ประโยชน์|สรรพคุณ|ข้อบ่งใช้|คุณสมบัติ)(?=\s|:|$)/iu,
+  instructions: /^(?:(?:mode|conseils?) d['’ ](?:emploi|utilisation)|posologie|anwendung(?:shinweise)?|gebrauchsanweisung|dosierung|วิธี(?:การ)?ใช้|วิธีรับประทาน|ขนาดและวิธีใช้)(?=\s|:|$)/iu,
+};
+const otherHeading = /^(?:ingr[ée]dients?|pr[ée]cautions?|avertissements?|contre[- ]?indications?|composition|warnhinweise|nebenwirkungen|gegenanzeigen|inhaltsstoffe|hinweise|ข้อควรระวัง|คำเตือน|ข้อห้ามใช้|ส่วนประกอบ|ผลข้างเคียง)/iu;
+
 function normalize(s: string) {
   return s.normalize("NFKC").trim().replace(/\s+/g, " ")
     .replace(/(?<=[가-힣一-龥])\s+(?=[가-힣一-龥·・])/gu, "")
@@ -27,7 +36,7 @@ function normalize(s: string) {
 function heading(text: string) {
   const prefix = normalize(text.replace(/^[【\[]\s*([^】\]]+)[】\]]/u, "$1:"));
   for (const [key, rule] of Object.entries(headings)) {
-    const match = prefix.match(rule);
+    const match = additionalHeadings[key as ScanField]?.exec(prefix) ?? prefix.match(rule);
     if (!match) continue;
     const count = match[0].replace(/\s/g, "").length;
     let start = /^[【\[]/u.test(text) ? 1 : 0;
@@ -96,7 +105,7 @@ function beside(label: OcrResultItem, items: OcrResultItem[]) {
 function plausibleName(text: string) {
   return text.length >= 2 && text.length <= 70 && /\p{L}{2}/u.test(text)
     && !/(?:주식회사|소비자상담|고객센터|문의처|문의전화|住所|問[い合]|株式会社|お客様|〒|電話|address|company|phone|tel\.|customer service|[0-9]+[-() ]+[0-9]+[-() ]+[0-9]+|\d{5,}|@)/iu.test(text)
-    && !otherLabel.test(text) && !heading(text) && !newSection.test(text)
+    && !otherLabel.test(text) && !otherHeading.test(text) && !heading(text) && !newSection.test(text)
     && !/^(?:\d+\s*(?:g|ml|mg|정)|약국|일반의약품|전문의약품|제?\d+류|第?\d+類|医薬品|cream|gel|ointment|tablet[s]?|capsule[s]?|syrup|rx|usp|net\s*wt|made in\b|drug facts|active ingredient|external use|keep out)/iu.test(text);
 }
 
@@ -222,6 +231,7 @@ export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
       if (source) fieldLines.add(source);
       if (!source || source.score < (key === "name" ? 0.85 : 0.9)) continue;
       const raw = (rest || source.text).normalize("NFC").trim();
+      if (otherHeading.test(raw) || /\p{Script=Thai}[\p{Script=Thai} ]*[:：]/u.test(raw)) continue;
       if (otherLabel.test(raw) || heading(raw) || newSection.test(raw) || /^[,./·、]/.test(raw) || /(?:\s|[.。])(?:Warnings?|Ingredients?|Storage|주의사항|주의|성분|注意|成分|保管)\b/iu.test(raw)) continue;
       const value = key === "expiryDate" ? readExpiry(raw) : raw;
       if (!value || value.length < 2 || value.length > 350 || /[,、;:]$/.test(value)) continue;

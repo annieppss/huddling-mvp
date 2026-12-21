@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import type { OcrResultItem } from "@paddleocr/paddleocr-js";
 import type { PhotoSource } from "@/app/cards/card.types";
 import { readCardPhoto } from "@/app/cards/card.store";
-import { needsVietnamese, readVietnamese } from "@/app/cards/scan-vietnamese";
+import { needsThai, needsVietnamese, readLanguagePack } from "@/app/cards/scan-language-pack";
 import { parseLabel } from "@/app/cards/parse-label";
 import type { LabelReadings } from "@/app/cards/parse-label";
 
-type Progress = { progress?: number; korean?: boolean; vietnamese?: boolean; failed?: boolean; pages?: OcrResultItem[][]; codes?: string[][] };
+type Progress = { progress?: number; korean?: boolean; pack?: "tha" | "vie"; failed?: boolean; pages?: OcrResultItem[][]; codes?: string[][] };
 type ScanResult = { photos: PhotoSource[]; run: number; readings?: LabelReadings } & Progress;
 const cache = new WeakMap<Blob, { items: OcrResultItem[]; codes: string[] }>();
 
@@ -57,10 +57,11 @@ export function useLabelScan(photos: PhotoSource[], automatic: boolean) {
           if (data.pages) {
             if (data.pages.length !== indexes.length) return finish({ failed: true });
             worker?.terminate();
-            if (data.pages.some(needsVietnamese)) {
-              setResult({ photos, run, vietnamese: true });
+            for (const pack of ["vie", "tha"] as const) {
+              if (!data.pages.some(pack === "vie" ? needsVietnamese : needsThai)) continue;
+              setResult({ photos, run, pack });
               try {
-                await readVietnamese(data.pages, indexes.map(i => blobs[i]), controller.signal);
+                await readLanguagePack(pack, data.pages, indexes.map(i => blobs[i]), controller.signal);
               } catch {
                 // Keep the first reading if the optional language pack is unavailable.
               }

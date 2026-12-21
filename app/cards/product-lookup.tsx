@@ -171,7 +171,7 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
                     <p className="mt-2 leading-relaxed">
                       {product.viaDaum && (product.live ? "Daum 검색 후 공식 페이지와 대조했어요. " : "Daum에서 같은 이름을 찾았어요. ")}
                       {product.guide.language === "ko" ? "선택하면 브랜드 공식 안내로 용도와 쓰는 법의 빈칸을 채워요."
-                        : "이 기기에서 번역할 수 있으면 브랜드 공식 안내로 빈칸을 채워요."}
+                        : "번역할 수 있는 브랜드 공식 안내로 빈칸을 채워요."}
                     </p>
                   )}
                   {product.source === "식약처" && product.itemSeq && (

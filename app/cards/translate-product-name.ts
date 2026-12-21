@@ -13,7 +13,7 @@ const terms: Record<string, string[]> = {
   "디페린": ["Differin", "ディフェリン"],
   "페어 아크네 크림": ["ペアアクネクリーム", "Pair Acne Cream"],
   "아이크림": ["アイクリーム", "eye cream", "眼霜", "kem dưỡng mắt", "kem mắt"],
-  "핸드크림": ["ハンドクリーム", "护手霜", "護手霜", "kem dưỡng da tay", "kem dưỡng tay"],
+  "핸드크림": ["ハンドクリーム", "护手霜", "護手霜", "kem dưỡng da tay", "kem dưỡng tay", "handcreme", "ครีมทามือ"],
   "페이스 크림": ["フェイスクリーム", "face cream", "面霜", "kem dưỡng da mặt"],
   "보습 크림": ["保湿クリーム", "moisture cream", "moisturizing cream", "保湿霜", "保濕霜", "kem dưỡng ẩm"],
   "바디 크림": ["ボディクリーム", "body cream", "身体霜", "身體霜", "kem dưỡng thể"],

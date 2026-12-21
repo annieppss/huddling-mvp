@@ -9,7 +9,7 @@
     "lint": "eslint",
     "prebuild": "node scripts/build-scanner.mjs",
     "predev": "node scripts/build-scanner.mjs",
-    "test:scan": "node --experimental-strip-types --test tests/parse-label.test.mjs tests/product-lookup.test.mjs",
+    "test:scan": "node --experimental-strip-types --test tests/parse-label.test.mjs tests/product-lookup.test.mjs tests/translation.test.mjs",
     "test:calendar": "npm run build && playwright test tests/expiry-sheet.spec.ts"
   },
   "dependencies": {

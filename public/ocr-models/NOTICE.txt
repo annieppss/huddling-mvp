@@ -11,13 +11,17 @@ https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/padd
 https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_rec_onnx_infer.tar
 https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/korean_PP-OCRv5_mobile_rec_onnx_infer.tar
 
-Vietnamese OCR fallback (Apache License, Version 2.0)
+Vietnamese and Thai OCR fallback (Apache License, Version 2.0)
 Tesseract.js 6.0.1 and Tesseract.js Core 6.1.2, Tesseract.js contributors
 https://github.com/naptha/tesseract.js
 Vietnamese trained data, Tesseract OCR authors
 Downloaded 2026-12-18 (Asia/Seoul), unchanged from:
 https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/vie.traineddata
 SHA-256: b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45
+Thai trained data, Tesseract OCR authors
+Downloaded 2026-12-21 (Asia/Seoul), unchanged from:
+https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/tha.traineddata
+SHA-256: ee8adab6dc69eb8df3d3c8307ae8295471b7bd7d86a06d9267aa8f479b064eac
 
 OpenCV.js 4.10.0 and @techstark/opencv-js
 Copyright OpenCV contributors. Apache License, Version 2.0.
