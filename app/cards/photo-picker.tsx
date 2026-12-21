@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ChangeEvent, RefObject } from "react";
 import { PHOTO_LABELS } from "@/app/cards/card.types";
 import type { PhotoSource } from "@/app/cards/card.types";
 import { CardPhoto, useCardPhoto } from "@/app/cards/card-photo";
 
 const types = ["image/jpeg", "image/png", "image/webp"];
+const subscribeToNothing = () => () => {};
 
 async function checkedPhoto(file: File) {
   if (!types.includes(file.type)) throw new Error("JPEG, PNG, WebP 사진을 선택해 주세요.");
@@ -58,6 +59,8 @@ function Preview({ source, side }: { source: PhotoSource; side: string }) {
 const inputIds = ["card-front-replacement", "card-back-photo", "card-extra-photo"];
 
 export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, checking, onChecking }: Props<T>) {
+  // A file chosen before React attaches onChange would be lost during hydration.
+  const ready = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const [error, setError] = useState("");
   const revision = useRef(0);
   useEffect(() => () => { revision.current += 1; }, []);
@@ -106,7 +109,7 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
   }
 
   return (
-    <fieldset className="min-w-0" disabled={checking} aria-busy={checking}>
+    <fieldset className="min-w-0" disabled={!ready || checking} aria-busy={!ready || checking}>
       <legend className="flex w-full items-center justify-between font-semibold">
         약 사진 <span className="text-sm font-medium text-muted">{photos.length} / 3</span>
       </legend>
@@ -116,14 +119,14 @@ export function PhotoPicker<T extends PhotoSource>({ photos, input, onChange, ch
           : "min-h-32 flex-col gap-1 border-dashed border-line bg-surface p-3"
       }`}>
         <PhotoIcon />
-        <span className="font-bold">{photos.length ? "사진첩에서 전체 다시 선택" : "사진첩에서 선택"}</span>
+        <span className="font-bold">{!ready ? "사진첩 준비 중…" : photos.length ? "사진첩에서 전체 다시 선택" : "사진첩에서 선택"}</span>
         <span id="album-limit" className="text-sm font-normal text-muted">
           {photos.length ? "최대 3장" : "한 번에 최대 3장까지 고를 수 있어요."}
         </span>
-        <input ref={input} id="card-photo" type="file" multiple accept={types.join(",")}
+        {ready && <input ref={input} id="card-photo" type="file" multiple accept={types.join(",")}
           aria-label={photos.length ? "사진첩에서 전체 다시 선택" : "사진첩에서 선택"}
           aria-describedby="album-limit photo-hint" onChange={event => void select(event)}
-          className="absolute inset-0 size-full cursor-pointer opacity-0" />
+          className="absolute inset-0 size-full cursor-pointer opacity-0" />}
       </label>
       {photos.length > 0 && (
         <div className={photos.length === 1 ? "mt-2 grid grid-cols-2 gap-3" : "mt-2 grid grid-cols-3 gap-2"}>
