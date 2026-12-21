@@ -64,20 +64,25 @@ export function ExpiryDatePicker({
   defaultValue,
   value: controlled,
   onChange,
-  disabled,
+  disabled = false,
+  compact = false,
+  min = "",
 }: {
-  name: string;
+  name?: string;
   labelId: string;
   defaultValue?: string;
   value?: string;
   onChange?: (value: string) => void;
-  disabled: boolean;
+  disabled?: boolean;
+  compact?: boolean;
+  min?: string;
 }) {
   const { sheetRef, open, close, apply, style, handle } = useExpirySheet();
   const gridRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [localValue, setValue] = useState(defaultValue ?? "");
   const value = controlled ?? localValue;
+  const earliest = parseIso(min);
   const [draft, setDraft] = useState<CalendarDate | null>(null);
   const [focusDate, setFocusDate] = useState<CalendarDate | null>(null);
   const [today, setToday] = useState<CalendarDate | null>(null);
@@ -98,8 +103,8 @@ export function ExpiryDatePicker({
 
     const now = new Date();
     const current = { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
-    const selected = parseIso(value);
-    const start = selected ?? current;
+    const selected = value < min ? null : parseIso(value);
+    const start = selected ?? earliest ?? current;
 
     setToday(current);
     setDraft(selected);
@@ -115,19 +120,25 @@ export function ExpiryDatePicker({
     apply(() => (onChange ?? setValue)(toIso(draft)));
   }
 
+  function focusInMonth(year: number, month: number) {
+    const day = Math.min(focusDate?.day ?? 1, daysInMonth(year, month));
+    const next = { year, month, day };
+    setFocusDate(earliest && toIso(next) < min ? earliest : next);
+  }
+
   function moveMonth(step: number) {
     const moved = new Date(viewYear, viewMonth + step, 1);
     const year = clampYear(moved.getFullYear());
     const month = year === moved.getFullYear() ? moved.getMonth() : step < 0 ? 0 : 11;
     setViewYear(year);
     setViewMonth(month);
-    setFocusDate({ year, month, day: Math.min(focusDate?.day ?? 1, daysInMonth(year, month)) });
+    focusInMonth(year, month);
   }
 
   function chooseMonth(month: number) {
     pendingFocus.current = true;
     setViewMonth(month);
-    setFocusDate({ year: viewYear, month, day: Math.min(focusDate?.day ?? 1, daysInMonth(viewYear, month)) });
+    focusInMonth(viewYear, month);
     setView("days");
   }
 
@@ -138,7 +149,7 @@ export function ExpiryDatePicker({
 
     event.preventDefault();
     const next = shiftDate(focusDate, step);
-    if (next.year < MIN_YEAR || next.year > MAX_YEAR) return;
+    if (next.year < MIN_YEAR || next.year > MAX_YEAR || toIso(next) < min) return;
 
     setFocusDate(next);
     setViewYear(next.year);
@@ -151,21 +162,27 @@ export function ExpiryDatePicker({
   const focusIso = focusDate && focusDate.year === viewYear && focusDate.month === viewMonth ? toIso(focusDate) : "";
   const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
   const dayCount = daysInMonth(viewYear, viewMonth);
-  const tabStopDay = focusIso ? Number(focusIso.slice(8)) : 1;
+  const firstMonth = earliest?.year === viewYear ? earliest.month : 0;
+  const atMinMonth = earliest?.year === viewYear && viewMonth === firstMonth;
+  const tabStopDay = focusIso ? Number(focusIso.slice(8)) : atMinMonth ? earliest.day : 1;
 
   return (
     <>
-      <input type="hidden" name={name} value={value} disabled={disabled || !value} />
+      {name && <input type="hidden" name={name} value={value} disabled={disabled || !value} />}
       <button
         type="button"
         onClick={openSheet}
         disabled={disabled}
         aria-labelledby={labelId}
+        aria-describedby={labelId + "-value"}
         aria-haspopup="dialog"
-        className="field flex items-center justify-between gap-3 text-left"
+        className={`field flex min-w-0 items-center justify-between text-left ${compact
+          ? "gap-1 px-2 text-sm font-medium min-[360px]:px-3 min-[360px]:text-base" : "gap-3"}`}
       >
-        <span className={value ? "" : "text-muted"}>{value || "날짜를 골라 주세요"}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 shrink-0 text-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <span id={labelId + "-value"} className={value ? "tabular-nums" : "text-muted"}>
+          {value || (compact ? "날짜 선택" : "날짜를 골라 주세요")}
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={compact ? "size-5 shrink-0" : "size-6 shrink-0 text-foreground"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
@@ -230,8 +247,9 @@ export function ExpiryDatePicker({
                   <button
                     type="button"
                     onClick={() => moveMonth(-1)}
+                    disabled={atMinMonth}
                     aria-label="이전 달"
-                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 disabled:opacity-30"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -266,6 +284,7 @@ export function ExpiryDatePicker({
                       key={day}
                       type="button"
                       data-date={iso}
+                      disabled={iso < min}
                       tabIndex={day === tabStopDay ? 0 : -1}
                       aria-pressed={isSelected}
                       aria-label={`${viewYear}년 ${viewMonth + 1}월 ${day}일`}
@@ -273,7 +292,7 @@ export function ExpiryDatePicker({
                         setDraft({ year: viewYear, month: viewMonth, day });
                         setFocusDate({ year: viewYear, month: viewMonth, day });
                       }}
-                      className={`mx-auto flex h-11 w-full min-w-0 max-w-11 items-center justify-center rounded-full text-base transition-colors ${
+                      className={`mx-auto flex h-11 w-full min-w-0 max-w-11 items-center justify-center rounded-full text-base transition-colors disabled:opacity-30 ${
                         isSelected
                           ? "bg-brand font-bold text-on-brand"
                           : isToday
@@ -302,9 +321,14 @@ export function ExpiryDatePicker({
                 <div className="flex">
                   <button
                     type="button"
-                    onClick={() => setViewYear((year) => clampYear(year - 1))}
+                    onClick={() => {
+                      const year = clampYear(viewYear - 1);
+                      if (earliest?.year === year && viewMonth < earliest.month) setViewMonth(earliest.month);
+                      setViewYear(year);
+                    }}
+                    disabled={earliest?.year === viewYear}
                     aria-label="이전 해"
-                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10"
+                    className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 disabled:opacity-30"
                   >
                     <ChevronIcon direction="left" />
                   </button>
@@ -324,8 +348,9 @@ export function ExpiryDatePicker({
                     key={month}
                     type="button"
                     onClick={() => chooseMonth(month)}
+                    disabled={month < firstMonth}
                     aria-pressed={month === viewMonth}
-                    className={`min-h-12 rounded-full text-base transition-colors ${
+                    className={`min-h-12 rounded-full text-base transition-colors disabled:opacity-30 ${
                       month === viewMonth ? "bg-brand font-bold text-on-brand" : "hover:bg-foreground/10"
                     }`}
                   >

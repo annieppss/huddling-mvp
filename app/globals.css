@@ -158,6 +158,12 @@ body:has(.record-fab) .save-notice {
   animation: sheet-up 250ms ease-out;
 }
 
+/* WebKit can keep a focus ring on the day or the underlying sheet after a tap. */
+.sheet[data-pointer]:focus-visible,
+.sheet[data-pointer] [data-date]:focus-visible {
+  outline: none;
+}
+
 .expiry-sheet::backdrop {
   background: rgb(0 0 0 / var(--expiry-dim, 0.4));
 }

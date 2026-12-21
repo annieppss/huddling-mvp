@@ -42,6 +42,25 @@ async function cabinet(page: Page, count: number) {
   return dates;
 }
 
+async function chooseSavedDate(page: Page, field: string, iso: string) {
+  await page.getByRole("button", { name: field }).tap();
+  const calendar = page.locator("dialog.expiry-sheet[open]");
+  await expect(calendar).toHaveCSS("transform", "none");
+  const month = (await calendar.locator("[data-date]").first().getAttribute("data-date"))!.slice(0, 7);
+  // Test fixtures are within five days of today, sometimes across a month boundary.
+  if (month !== iso.slice(0, 7)) {
+    await calendar.getByRole("button", { name: month > iso.slice(0, 7) ? "이전 달" : "다음 달" }).tap();
+  }
+  const day = calendar.locator(`[data-date="${iso}"]`);
+  await day.tap();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(day).toHaveCSS("background-color", "rgb(255, 111, 15)");
+  await expect(day).toHaveCSS("outline-style", "none");
+  await calendar.getByRole("button", { name: "적용" }).tap();
+  await expect(calendar).toBeHidden();
+  await expect(page.getByRole("button", { name: field })).toContainText(iso);
+}
+
 test("dense cabinet pages, local calendar dates, search, product groups and expiry boundaries", async ({ page }) => {
   test.setTimeout(60_000);
   const [from, until] = await cabinet(page, 23);
@@ -94,11 +113,11 @@ test("dense cabinet pages, local calendar dates, search, product groups and expi
   await expect(rows).toHaveCount(7);
   await open();
   await tap("날짜 직접 선택");
-  await page.getByLabel("저장한 날짜").fill(from);
+  await chooseSavedDate(page, "저장한 날짜", from);
   await apply();
   await expect(rows).toHaveCount(1);
   await open();
-  await page.getByLabel(/끝 날짜/).fill(until);
+  await chooseSavedDate(page, "끝 날짜 (선택)", until);
   await apply();
   await expect(rows).toHaveCount(3);
   await open();
@@ -119,6 +138,50 @@ test("dense cabinet pages, local calendar dates, search, product groups and expi
   await expect(page.locator("dd").filter({ hasText: "기타" })).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.locator("dd").filter({ hasText: "기타" })).toBeVisible();
+});
+
+test("saved date fields fit the sheet and share the orange calendar", async ({ page }) => {
+  test.setTimeout(45_000);
+  const [from, until] = await cabinet(page, 8);
+  const tap = (name: string) => page.getByRole("button", { name, exact: true }).tap();
+  await tap("필터");
+  await tap("날짜 직접 선택");
+  const start = page.getByRole("button", { name: "저장한 날짜" });
+  const end = page.getByRole("button", { name: "끝 날짜 (선택)" });
+  const sheet = page.getByRole("dialog", { name: "필터" });
+  await expect(sheet.locator('input[type="date"]')).toHaveCount(0);
+  await chooseSavedDate(page, "저장한 날짜", from);
+  await chooseSavedDate(page, "끝 날짜 (선택)", until);
+  for (const width of [402, 390, 375, 320]) {
+    await page.setViewportSize({ width, height: 675 });
+    const type = (await page.getByLabel("제품 종류 필터").boundingBox())!;
+    const a = (await start.boundingBox())!;
+    const b = (await end.boundingBox())!;
+    expect(a.x).toBeCloseTo(type.x);
+    expect(b.x + b.width).toBeCloseTo(type.x + type.width);
+    expect(a.y).toBe(b.y);
+    expect(a.height).toBe(type.height);
+    expect(b.height).toBe(type.height);
+    for (const item of [sheet, start, end]) {
+      expect(await item.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  }
+  await end.tap();
+  const calendar = page.locator("dialog.expiry-sheet[open]");
+  await expect(calendar.locator(`[data-date="${until}"]`)).toHaveCSS("background-color", "rgb(255, 111, 15)");
+  if (until.slice(0, 7) !== from.slice(0, 7)) await tap("이전 달");
+  const lower = calendar.locator(`[data-date="${from}"]`);
+  await expect(lower).toBeEnabled();
+  if (!from.endsWith("-01")) await expect(lower.locator("xpath=preceding-sibling::button[1]")).toBeDisabled();
+  await lower.tap();
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeHidden();
+  await expect(end).toContainText(until);
+  await tap("끝 날짜 지우기");
+  await expect(end).toContainText("날짜 선택");
+  await expect(start).toContainText(from);
+  await tap("1개 보기");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
 });
 
 test("expiry dot opens a popover under the bell without moving the cabinet", async ({ page }) => {

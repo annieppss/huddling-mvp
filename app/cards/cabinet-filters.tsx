@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { cabinetSheet, calendarDate, dayDifference } from "@/app/cards/cabinet-dates";
+import { ExpiryDatePicker as DatePicker } from "@/app/cards/expiry-date-picker";
 import { PRODUCT_KINDS, productKind } from "@/app/cards/product-title";
 import type { SavedCard } from "@/app/cards/card.types";
 
@@ -50,7 +51,9 @@ export function CabinetFilters({ filters, onApply, cards, today }: {
         </svg>
         필터{active > 0 && <span>{active}</span>}
       </button>
-      <dialog ref={sheet} className={cabinetSheet} aria-labelledby="filters-title">
+      <dialog ref={sheet} className={cabinetSheet} aria-labelledby="filters-title"
+        onPointerDownCapture={event => { event.currentTarget.dataset.pointer = ""; }}
+        onKeyDownCapture={event => { delete event.currentTarget.dataset.pointer; }}>
         <form className="space-y-5" onSubmit={event => {
           event.preventDefault();
           if (invalid || incomplete) return;
@@ -68,13 +71,19 @@ export function CabinetFilters({ filters, onApply, cards, today }: {
           </div>
           <label className="block text-base font-bold">
             제품 종류
-            <select className="field font-medium" aria-label="제품 종류 필터" value={kind}
-              onChange={event => setDraft({ ...draft, kind: event.target.value })}>
-              <option value="">모든 종류</option>
-              <option>바르는 약 전체</option>
-              <option>복용약 전체</option>
-              {PRODUCT_KINDS.map(label => <option key={label}>{label}</option>)}
-            </select>
+            <span className="relative mt-2 block">
+              <select className="field mt-0 h-12 min-w-0 appearance-none pr-10 font-medium" aria-label="제품 종류 필터" value={kind}
+                onChange={event => setDraft({ ...draft, kind: event.target.value })}>
+                <option value="">모든 종류</option>
+                <option>바르는 약 전체</option>
+                <option>복용약 전체</option>
+                {PRODUCT_KINDS.map(label => <option key={label}>{label}</option>)}
+              </select>
+              <svg className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2" aria-hidden="true"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
           </label>
           <fieldset className="min-w-0 space-y-2">
             <legend className="mb-2 text-base font-bold">저장일</legend>
@@ -93,18 +102,26 @@ export function CabinetFilters({ filters, onApply, cards, today }: {
               </svg>
               날짜 직접 선택
             </button>
-            {range && <div className="space-y-3 pt-1">
-              <label className="block">저장한 날짜
-                <input type="date" className="field" required value={dates.start}
-                  onChange={event => setDraft({ ...draft, dates: { ...dates, start: event.target.value } })} />
-              </label>
-              <label className="block">끝 날짜 <span className="font-normal text-muted">(선택)</span>
-                <input type="date" className="field" min={dates.start} value={dates.end}
-                  onChange={event => setDraft({ ...draft, dates: { ...dates, end: event.target.value } })} />
-              </label>
-              <p role="status" className="font-normal text-muted">
-                {invalid ? "끝 날짜를 시작일과 같거나 그 이후로 골라 주세요." : "하루만 찾으려면 끝 날짜를 비워 두세요."}
-              </p>
+            {range && <div className="pt-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <span id="saved-start">저장한 날짜</span>
+                  <DatePicker compact labelId="saved-start" value={dates.start}
+                    onChange={start => setDraft({ ...draft, dates: { ...dates, start } })} />
+                </div>
+                <div className="min-w-0">
+                  <span id="saved-end">끝 날짜 <span className="font-normal text-muted">(선택)</span></span>
+                  <DatePicker compact labelId="saved-end" min={dates.start} value={dates.end}
+                    onChange={end => setDraft({ ...draft, dates: { ...dates, end } })} />
+                </div>
+              </div>
+              {invalid && <p role="alert" className="mt-2 font-normal text-danger">끝 날짜를 시작일과 같거나 그 이후로 골라 주세요.</p>}
+              {dates.end ? (
+                <button type="button" className="ml-auto block min-h-11 text-muted underline underline-offset-4"
+                  onClick={() => setDraft({ ...draft, dates: { ...dates, end: "" } })}>끝 날짜 지우기</button>
+              ) : (
+                <p className="mt-2 font-normal break-keep text-muted">하루만 찾으려면 끝 날짜를 비워 두세요.</p>
+              )}
             </div>}
           </fieldset>
           <div className="flex gap-3 pt-1 text-base">
