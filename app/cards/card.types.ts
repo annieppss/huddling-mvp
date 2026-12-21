@@ -1,3 +1,5 @@
+import type { ProductKind } from "./product-title";
+
 export const CARD_CATEGORIES = [
   "모름",
   "일반의약품",
@@ -25,6 +27,7 @@ export interface MedicineCard {
   photo: Blob;
   name: string;
   originalName?: string;
+  kind?: ProductKind;
   purpose: string;
   instructions: string;
   category: (typeof CARD_CATEGORIES)[number];
@@ -54,7 +57,7 @@ export function cardPhotos(card: SavedCard): PhotoSource[] {
 
 export type MedicineCardFields = Pick<
   MedicineCard,
-  "name" | "originalName" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
+  "name" | "originalName" | "kind" | "purpose" | "instructions" | "category" | "source" | "expiryDate"
 >;
 
 export function isExportableCategory(category: MedicineCard["category"]) {

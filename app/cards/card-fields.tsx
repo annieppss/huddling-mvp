@@ -9,6 +9,7 @@ import type { LabelScan } from "@/app/cards/use-label-scan";
 import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 import { ProductLookup } from "./product-lookup";
+import { PRODUCT_KINDS, productKind } from "./product-title";
 import { OfficialSearch, useOfficialSearch } from "@/app/cards/official-search";
 import { useDrugGuide } from "./use-drug-guide";
 import type { Product } from "@/app/api/products/catalogue";
@@ -28,6 +29,7 @@ export function readCardFields(form: FormData): MedicineCardFields {
   return {
     name: readOptionalText(form, "name"),
     originalName: readOptionalText(form, "originalName") || undefined,
+    kind: PRODUCT_KINDS.find(kind => kind === form.get("kind")),
     purpose: readOptionalText(form, "purpose"),
     instructions: readOptionalText(form, "instructions"),
     expiryDate: readOptionalText(form, "expiryDate"),
@@ -45,6 +47,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   // asynchronous readings. Only untouched OCR values follow photo changes.
   const [edits, setEdits] = useState<Partial<Record<ScanField, string>>>({});
   const [unknown, setUnknown] = useState<boolean>();
+  const [kind, setKind] = useState<string | undefined>(card?.kind);
   const [selection, setSelection] = useState<{
     pages: LabelScan["pages"]; product: Product; value: string; index: number;
   }>();
@@ -190,6 +193,15 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
             suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}
         </label>
       )}
+      <label className="block font-semibold">
+        제품 종류
+        <select name="kind" className="field font-medium"
+          value={kind ?? productKind({ name: value("name"), originalName })}
+          onChange={event => setKind(event.target.value)}>
+          {PRODUCT_KINDS.map(option => <option key={option}>{option}</option>)}
+        </select>
+        <span className="mt-1 block text-sm font-normal text-muted">내 약장에서 찾을 때 써요. 이름으로 고른 종류는 바꿀 수 있어요.</span>
+      </label>
       <label className="block font-semibold">
         분류
         <select name="category" defaultValue={card?.category ?? CARD_CATEGORIES[0]} className="field font-medium">

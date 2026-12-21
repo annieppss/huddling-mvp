@@ -4,7 +4,19 @@ import { parseLabel, readExpiry } from "../app/cards/parse-label.ts";
 
 import { labelLanguage, translateKnownPurpose } from "../app/cards/translate-purpose.ts";
 import { translateKnownName, validNameTranslation } from "../app/cards/translate-product-name.ts";
-import { formatProductTitle, readProductTitle } from "../app/cards/product-title.ts";
+import { formatProductTitle, readProductTitle, productKind, PRODUCT_KINDS } from "../app/cards/product-title.ts";
+
+test("private filing labels round-trip independently from original titles and drug classification", () => {
+  for (const kind of PRODUCT_KINDS) {
+    assert.deepEqual(readProductTitle(formatProductTitle("", undefined, kind)), { name: "", kind });
+    assert.deepEqual(readProductTitle(formatProductTitle("제품", "Produit", kind)), { name: "제품", originalName: "Produit", kind });
+  }
+  assert.equal(productKind({ name: "보습 MD크림" }), "MD 크림");
+  assert.equal(productKind({ name: "비타민 정" }), "미분류");
+  assert.equal(productKind({ name: "핸드크림", kind: "기타" }), "기타");
+  assert.equal(productKind({ name: "연고 A" }), "연고");
+  assert.equal(readProductTitle("a\n제품 종류 · 다른 값").name, "a\n제품 종류 · 다른 값");
+});
 
 function line(text, y = 0, x = 0, width = 240, height = 36, score = 0.99) {
   return { text, score, poly: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]] };

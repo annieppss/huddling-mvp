@@ -73,7 +73,7 @@ const photoCache = new Map<string, Blob>();
 
 function toFieldColumns(fields: MedicineCardFields) {
   return {
-    name: formatProductTitle(fields.name, fields.originalName),
+    name: formatProductTitle(fields.name, fields.originalName, fields.kind),
     purpose: fields.purpose,
     instructions: fields.instructions,
     expiry_date: fields.expiryDate || null,

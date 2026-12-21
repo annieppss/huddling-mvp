@@ -1,4 +1,5 @@
 import { getCardDisplayFields } from "@/app/cards/card-display";
+import { productKind } from "./product-title";
 import type { MedicineCardFields } from "@/app/cards/card.types";
 
 function FieldValue({ value }: { value: string }) {
@@ -38,6 +39,10 @@ export function CardSummary({ card }: { card: MedicineCardFields }) {
             </dd>
           </div>
         ))}
+        <div className="flex items-center justify-between gap-4">
+          <dt className="text-sm font-medium text-muted">제품 종류</dt>
+          <dd>{productKind(card)}</dd>
+        </div>
       </dl>
     </>
   );

@@ -10,6 +10,9 @@ import { getMedicineCard, listMedicineCards } from "@/app/cards/card.store";
 import { CabinetGuide, isFirstCabinetVisit, useCabinetGuide } from "@/app/cards/cabinet-guide";
 import { ExampleButton, ExampleScan } from "@/app/cards/example-record";
 import { CabinetProfile } from "@/app/cards/cabinet-profile";
+import { CabinetBrowser } from "./cabinet-browser";
+import { calendarDate, ExpiryAlerts } from "./cabinet-dates";
+import { productKind } from "./product-title";
 import { CabinetFeedback } from "@/app/cards/cabinet-feedback";
 import { feedbackOnArrival, type FeedbackView } from "@/app/cards/feedback.store";
 import { isSupabaseConfigured } from "@/app/cards/supabase.config";
@@ -128,6 +131,7 @@ export function CardList() {
             )}
           </Link>
         </h1>
+        {list.status === "ready" && <ExpiryAlerts cards={list.cards} />}
         <CabinetProfile
           onReplay={() => setActive(true)}
           onExample={() => setExample(true)}
@@ -208,16 +212,14 @@ function CabinetContents({ cards, compact, onCreate }: { cards: SavedCard[]; com
   return (
     <>
       <NewRecordLink floating compact={compact} />
-      <ul aria-label="저장한 모약기록" className="grid grid-cols-2 gap-4">
-        {cards.map((card) => (
-          <CardTile key={card.id} card={card} onCreate={onCreate} />
-        ))}
-      </ul>
+      <CabinetBrowser cards={cards} renderCard={(card, dense) => (
+        <CardTile key={card.id} card={card} onCreate={onCreate} dense={dense} />
+      )} />
     </>
   );
 }
 
-function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport }) {
+function CardTile({ card, onCreate, dense }: { card: SavedCard; onCreate: OpenExport; dense: boolean }) {
   const photo = useCardPhoto(card.photo);
   const [opening, setOpening] = useState(false);
   const notify = useSaveNotice();
@@ -235,10 +237,14 @@ function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport })
   }
 
   return (
-    <li className="relative min-w-0 overflow-hidden rounded-2xl border border-line-subtle bg-surface hover:border-line focus-within:outline-2 focus-within:outline-sky">
-      <div className="relative aspect-square w-full">
-        <CardPhoto photo={photo} />
-        {card.backPhoto && (
+    <li className={dense
+      ? "relative flex min-w-0 items-center gap-3 py-3 pr-12 focus-within:outline-2 focus-within:outline-sky"
+      : "relative min-w-0 overflow-hidden rounded-2xl border border-line-subtle bg-surface hover:border-line focus-within:outline-2 focus-within:outline-sky"}>
+      <div className={dense ? "relative size-17 shrink-0 overflow-hidden rounded-xl bg-surface" : "relative aspect-square w-full"}>
+        {dense && !photo.url ? (photo.failed
+          ? <button type="button" className="relative z-1 size-full text-sm text-brand-ink" onClick={photo.retry}>다시 시도</button>
+          : <span className="sr-only">사진을 불러오는 중이에요.</span>) : <CardPhoto photo={photo} />}
+        {card.backPhoto && !dense && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-foreground/75 px-2 py-1 text-xs font-semibold text-white">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
               <rect x="5" y="2" width="9" height="9" rx="2"/><path d="M2 5v7a2 2 0 0 0 2 2h7"/>
@@ -249,16 +255,22 @@ function CardTile({ card, onCreate }: { card: SavedCard; onCreate: OpenExport })
       <Link
         href={`/cards/${encodeURIComponent(card.id)}`}
         prefetch={false}
-        className="flex scroll-mt-20 scroll-mb-24 flex-col items-start gap-1 border-t border-line-subtle p-3 [overflow-wrap:anywhere] after:absolute after:inset-0"
+        className={dense
+          ? "flex min-w-0 scroll-mt-20 scroll-mb-24 flex-1 flex-col items-start gap-0.5 after:absolute after:inset-0 [&>*]:max-w-full"
+          : "flex scroll-mt-20 scroll-mb-24 flex-col items-start gap-1 border-t border-line-subtle p-3 [overflow-wrap:anywhere] after:absolute after:inset-0"}
       >
-        {card.name ? <strong className="line-clamp-2">{card.name}</strong> : <span className="chip">이름 미확인</span>}
-        {card.purpose ? <span className="line-clamp-2 text-muted">{card.purpose}</span> : <span className="chip">용도 미확인</span>}
+        {card.name ? <strong className={dense ? "truncate" : "line-clamp-2"}>{card.name}</strong> : <span className="chip">이름 미확인</span>}
+        {card.purpose ? <span className={dense ? "truncate text-sm text-muted" : "line-clamp-2 text-muted"}>{card.purpose}</span> : <span className="chip">용도 미확인</span>}
+        <span className="text-xs font-medium break-keep text-muted">
+          {productKind(card)} · <time dateTime={calendarDate(card.createdAt)}>{calendarDate(card.createdAt).replaceAll("-", ".")}</time>
+        </span>
       </Link>
       <button type="button" aria-haspopup="dialog" title="공유 카드 만들기"
         aria-label={`${card.name || "이름 미확인"} 공유 카드 만들기`}
         disabled={!photo.blob || opening} aria-busy={opening} onClick={openCard}
-        className="absolute top-1 right-1 grid size-11 place-items-center rounded-full disabled:opacity-50">
-        <span className="grid size-9 place-items-center rounded-full border border-line-subtle bg-background shadow-sm hover:bg-tint">
+        className={dense ? "absolute right-0 grid size-11 place-items-center rounded-full hover:bg-tint disabled:opacity-50"
+          : "absolute top-1 right-1 grid size-11 place-items-center rounded-full disabled:opacity-50"}>
+        <span className={dense ? "grid size-9 place-items-center" : "grid size-9 place-items-center rounded-full border border-line-subtle bg-background shadow-sm hover:bg-tint"}>
           {opening ? <span className="size-4 animate-spin rounded-full border-2 border-line border-t-foreground" /> : (
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
