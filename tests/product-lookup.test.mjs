@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
-import { lookup, lookupDrugGuide, parseQuery } from "../app/api/products/catalogue.ts";
+import { lookup, lookupDrugGuide, lookupOfficial, parseQuery } from "../app/api/products/catalogue.ts";
 import { retailCode } from "../app/cards/product-code.mjs";
 
 const code = "4006381333931"; // Not one of the reviewed cosmetic codes.
@@ -193,6 +193,26 @@ test("Daum is an optional name-only fallback with HTTPS links, never auto-filled
   assert.deepEqual(result.products, []);
   assert.deepEqual(result.links, [{ title: "클렌저", url: "https://example.org/" }]);
   assert.equal(called, 1);
+});
+
+test("automatic mode never uses a saved summary or a search snippet in place of live verification", async () => {
+  const name = "사나 나메라카혼포 링클 아이크림 N 20g";
+  const signal = new AbortController().signal;
+  assert.deepEqual(parseQuery({ autoName: name }), { autoName: name });
+  for (const input of [{autoName:"환자 홍길동"}, {autoName:name,photo:"..."}, {autoName:"01012345678"}]) {
+    assert.equal(parseQuery(input), undefined);
+  }
+  assert.equal((await lookupOfficial(name, signal)).unavailable, true);
+  process.env.KAKAO_REST_API_KEY = "test-only";
+  let limited = false;
+  globalThis.fetch = async url => {
+    if (url.hostname !== "dapi.kakao.com") throw new Error("brand unavailable");
+    if (limited) return new Response(null, {status:429});
+    return Response.json({documents:[{title:name, url:"https://example.org", contents:"untrusted"}]});
+  };
+  assert.deepEqual((await lookupOfficial(name, signal)).products, []);
+  limited = true;
+  assert.equal((await lookupOfficial(name, signal)).unavailable, true);
 });
 
 test("Daum can identify a reviewed product but the Korean content comes only from the brand", async () => {

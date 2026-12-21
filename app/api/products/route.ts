@@ -1,4 +1,4 @@
-import { lookup, lookupDrugGuide, parseQuery } from "./catalogue";
+import { lookup, lookupDrugGuide, lookupOfficial, parseQuery } from "./catalogue";
 
 // Per-instance backstop for the upstream public API. Store timestamps only.
 // https://openfoodfacts.github.io/openfoodfacts-server/api/#rate-limits
@@ -29,5 +29,6 @@ export async function POST(request: Request) {
     return reply(await lookupDrugGuide(query.itemSeq, request.signal));
   }
   if (!withinBudget("code" in query ? "code" : "name")) return reply({}, 429);
+  if ("autoName" in query) return reply(await lookupOfficial(query.autoName, request.signal));
   return reply(await lookup(query, request.signal));
 }

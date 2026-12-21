@@ -9,6 +9,7 @@ import type { LabelScan } from "@/app/cards/use-label-scan";
 import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 import { ProductLookup } from "./product-lookup";
+import { OfficialSearch, useOfficialSearch } from "@/app/cards/official-search";
 import { useDrugGuide } from "./use-drug-guide";
 import type { Product } from "@/app/api/products/catalogue";
 
@@ -49,7 +50,9 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   }>();
   const selected = selection && selection.pages === scan?.pages && edits.name === undefined ? selection : undefined;
   const drug = useDrugGuide(selected?.product);
-  const brand = selected?.product.source === "브랜드 공식" ? selected.product.guide : undefined;
+  const canSearch = edits.name === undefined && !card?.name;
+  const search = useOfficialSearch(canSearch && !selected ? scan : undefined);
+  const brand = selected?.product.source === "브랜드 공식" ? selected.product.guide : search.product?.guide;
   const expiryLabelId = useId();
   function reading(key: ScanField) {
     if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
@@ -123,9 +126,10 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
           {results.some(item => item?.translated) && (
             <p className="mt-1 text-muted">번역이 틀릴 수 있어요. 약의 용법과 용량은 설명서나 약사에게 확인해 주세요.</p>
           )}
+          {canSearch && !selected && <OfficialSearch search={search} suggested={suggested} />}
         </section>
       )}
-      {scan?.pages && scan.codes && edits.name === undefined && !card?.name && (
+      {scan?.pages && scan.codes && canSearch && !search.pending && !search.product && (
         <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
           selected={selected?.product} guideStatus={drug?.status} suggested={suggested}
           onSelect={product => setSelection(product ? {
@@ -180,6 +184,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
           <input key={JSON.stringify([selected?.product.url, drug?.status, ...fields.map(key => value(key))])}
             type="checkbox" required className="size-5 shrink-0 accent-brand"
             ref={input => { input?.setCustomValidity(drug?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요."
+              : search.pending ? "공식 안내를 확인하고 있어요. 기다리거나 자동 검색을 건너뛰세요."
               : translating ? "번역이 끝나면 내용을 확인해 주세요." : ""); }} />
           {brand && suggested.length ? "자동 입력된 내용을 포장과 브랜드 공식 안내에 대조했어요" :
             suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}

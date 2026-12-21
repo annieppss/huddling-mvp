@@ -18,6 +18,37 @@ const cases = [
 ];
 
 for (const item of cases) {
+  test(item.product + " photos → automatic lookup fills the guide without tapping a result", async ({ page }) => {
+    test.skip(item.files.length !== 2, "Set HAND_FRONT and HAND_BACK for the private photo test");
+    test.skip(!process.env.EXPECT_DAUM, "Requires an official search integration environment");
+    test.setTimeout(150_000);
+    const queries: unknown[] = [];
+    page.on("request", request => {
+      if (request.url().endsWith("/api/products")) queries.push(request.postDataJSON());
+    });
+    await page.goto("/cards/new", {waitUntil:"networkidle"});
+    const toggle = page.getByRole("switch", {name:"제품 정보 자동 검색"});
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await page.reload({waitUntil:"networkidle"});
+    await expect(toggle).toBeChecked();
+    const response = page.waitForResponse("**/api/products", {timeout:110_000});
+    await page.locator("#card-photo").setInputFiles(item.files);
+    expect((await (await response).json()).products[0]).toMatchObject({source:"브랜드 공식", live:true, viaDaum:true});
+    const instructions = page.locator("[name=instructions]");
+    await expect(instructions).toHaveValue(item.usage);
+    await expect(page.locator("[name=name]")).toHaveValue(new RegExp(item.query));
+    await expect(page.locator("[name=originalName]")).toHaveValue(item.original);
+    await expect(page.locator("[name=purpose]")).toHaveValue(item.after);
+    await expect(page.getByRole("link", {name:/브랜드 공식 안내 보기/})).toHaveAttribute("href", item.source);
+    await expect(page.getByRole("checkbox", {name:/자동 입력된/})).not.toBeChecked();
+    await expect(page.locator("select[name=category]")).toHaveValue("모름");
+    await page.getByRole("button", {name:"적용 취소"}).tap();
+    await expect(instructions).toBeEmpty();
+    await expect(page.locator("[name=purpose]")).toHaveValue(item.before);
+    expect(queries).toEqual([{autoName:item.query}]);
+  });
+
   test(item.product + " photos → OCR → confirmed Korean guide", async ({ page }) => {
     test.skip(item.files.length !== 2, "Set HAND_FRONT and HAND_BACK for the private photo test");
     test.setTimeout(150_000);

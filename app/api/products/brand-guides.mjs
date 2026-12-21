@@ -46,6 +46,10 @@ function compact(text) {
     .replaceAll("í", "i").replaceAll("è", "e").replaceAll("é", "e").replace(/\s/g, "");
 }
 
+export function sameProductName(a, b) {
+  return compact(a) === compact(b);
+}
+
 function matches(entry, query, names) {
   const text = compact(query);
   return names.some(name => ["", ...entry.sizes].some(size => text === compact(name) + size));

@@ -11,11 +11,17 @@ function automaticSearch() {
 
 // On bilingual packaging the generic description may be in another language
 // in the catalogue. Keep the brand and line visible and editable before sending.
-function searchTerms(label: string) {
+export function fullSearchName(label: string) {
   const translated = translateKnownName(label);
   if (translated && /^(사나 나메라카혼포|꼬달리) /.test(translated) && !/[ぁ-ヿ\p{Script=Han}]/u.test(translated)) {
     return translated.replace(/ \(네일 겸용\)$/, "");
   }
+  return label;
+}
+
+function searchTerms(label: string) {
+  const full = fullSearchName(label);
+  if (full !== label) return full;
   if (/^caudal[ií]e /i.test(label) && label.length <= 80) return label;
   const words = label.normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/);
   if (words.length >= 4 && words.slice(0, 2).every(word => /^[a-z]{4,}$/i.test(word))) {

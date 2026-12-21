@@ -4,7 +4,7 @@ import type { OcrResultItem } from "@paddleocr/paddleocr-js";
 export type ScanField = "name" | "purpose" | "instructions" | "expiryDate";
 type Reading = { value: string; index: number };
 export type LabelReadings = Partial<Record<ScanField, Reading>> & {
-  name?: Reading & { partial?: boolean };
+  name?: Reading & { partial?: boolean; unverifiedTitle?: boolean };
 };
 
 // Only transcribe printed text. Do not infer a use, dosage, classification
@@ -276,7 +276,7 @@ export function parseLabel(pages: OcrResultItem[][]): LabelReadings {
       const front = (pages[0] ?? []).filter(line => !fieldLines.has(line));
       const partial = partialFrontName(front);
       const title = partial ?? prominentName(front);
-      if (title) result.name = partial ? { value: title, index: 0, partial: true } : { value: title, index: 0 };
+      if (title) result.name = partial ? { value: title, index: 0, partial: true } : { value: title, index: 0, unverifiedTitle: true };
     }
   }
   return result;

@@ -65,6 +65,46 @@ async function scan(page: Page, codes: string[][], automatic = false, lines: str
   await expect(page.locator("input[name=name]")).toHaveValue("예시크림");
 }
 
+test("automatic name search needs separate consent, ignores edits and checks barcode conflicts", async ({page}) => {
+  const sent: unknown[] = [];
+  await page.route("**/api/products", route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { products: [{
+      source:"브랜드 공식", name:"예시크림", viaDaum:true, live:true, packageCodes:["000"],
+      guide:{language:"ko",purpose:"잘못된 용도",instructions:"잘못된 설명"},
+    }], links: [], unavailable:false } });
+  });
+  await scan(page, [[code]]);
+  expect(sent).toEqual([]);
+  await page.getByRole("switch",{name:"제품 정보 자동 검색"}).check();
+  await expect(page.getByText(/같은 제품의 공식 안내를 확인하지/)).toBeVisible();
+  await expect(page.locator("[name=instructions]")).toBeEmpty();
+  await page.locator("input[name=name]").fill("직접 쓴 이름");
+  await expect(page.getByRole("region",{name:"제품 검색"})).toHaveCount(0);
+  expect(sent).toEqual([{autoName:"예시크림"}]);
+});
+
+test("a late guide fills only untouched fields, removing a photo clears automatic suggestions", async ({page}) => {
+  let release = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/products", async route => {
+    await wait;
+    await route.fulfill({ json: { products: [{
+      source:"브랜드 공식", name:"예시크림", viaDaum:true, live:true, url:"https://example.org",
+      guide:{language:"ko",purpose:"용도",instructions:"공식 설명"},
+    }], links: [], unavailable:false } });
+  });
+  await scan(page, [[]]);
+  await page.getByRole("switch",{name:"제품 정보 자동 검색"}).check();
+  await page.locator("[name=purpose]").fill("내가 적은 용도");
+  release();
+  await expect(page.locator("[name=instructions]")).toHaveValue("공식 설명");
+  await expect(page.locator("[name=purpose]")).toHaveValue("내가 적은 용도");
+  await page.getByRole("button",{name:"앞면 빼기"}).tap();
+  await expect(page.locator("[name=instructions]")).toBeEmpty();
+  await expect(page.locator("[name=purpose]")).toHaveValue("내가 적은 용도");
+});
+
 test("a single opt-in sends one deduplicated code and applying or undoing changes only the name", async ({ page }) => {
   const sent: unknown[] = [];
   await page.route("**/api/products", route => {

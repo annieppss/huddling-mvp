@@ -1,5 +1,5 @@
 import { isProductCode } from "../../cards/product-code.mjs";
-import { brandCandidate, reviewedMatch } from "./brand-guides.mjs";
+import { brandCandidate, reviewedMatch, sameProductName } from "./brand-guides.mjs";
 
 export type Query = { code: string } | { name: string };
 export type Product = {
@@ -10,6 +10,7 @@ export type Product = {
   itemSeq?: string;
   viaDaum?: boolean;
   live?: boolean;
+  packageCodes?: string[];
   guide?: { language: string; purpose: string; instructions: string };
 };
 export type DrugGuide =
@@ -23,8 +24,12 @@ export type SearchResult = {
 
 const itemCode = /^\d{9}$/;
 
-export function parseQuery(body: unknown): Query | { itemSeq: string } | undefined {
+export function parseQuery(body: unknown): Query | { itemSeq: string } | { autoName: string } | undefined {
   if (!body || typeof body !== "object" || Object.keys(body).length !== 1) return;
+  if ("autoName" in body) {
+    const checked = parseQuery({ name: body.autoName });
+    return checked && "name" in checked ? { autoName: checked.name } : undefined;
+  }
   if ("itemSeq" in body && typeof body.itemSeq === "string" && itemCode.test(body.itemSeq)) return { itemSeq: body.itemSeq };
   if ("code" in body && typeof body.code === "string" && isProductCode(body.code)) return { code: body.code };
   if (!("name" in body) || typeof body.name !== "string") return;
@@ -164,6 +169,28 @@ async function webLinks(name: string, key: string, signal: AbortSignal) {
     if (target.protocol !== "https:" || target.username || target.password) return [];
     return [{ title, url: target.href }];
   });
+}
+
+// Automatic lookups require a full identity and a fresh first-party page.
+// Never send these names to the drug/retail databases or apply cached guides.
+export async function lookupOfficial(name: string, signal: AbortSignal): Promise<SearchResult> {
+  const empty: SearchResult = { products: [], links: [], unavailable: true };
+  const key = process.env.KAKAO_REST_API_KEY;
+  if (!key || signal.aborted) return empty;
+  try {
+    const query = { name };
+    const links = await webLinks(name, key, signal);
+    const candidate = await brandCandidate(query, links, signal);
+    const exact = reviewedMatch(query);
+    if (!candidate?.live || !candidate.viaDaum || signal.aborted ||
+        (!exact && !sameProductName(name, candidate.name))) return { ...empty, unavailable: false };
+    return {
+      products: [{ ...candidate, source: "브랜드 공식", packageCodes: exact?.codes ?? [] }],
+      links: [], unavailable: false,
+    };
+  } catch {
+    return empty;
+  }
 }
 
 export async function lookup(query: Query, signal: AbortSignal): Promise<SearchResult> {

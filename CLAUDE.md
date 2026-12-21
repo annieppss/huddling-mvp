@@ -50,7 +50,8 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 
 2026-12-21 12:39 KST 기준 · [검색 화면](app/cards/product-lookup.tsx), [식약처 안내 대조](app/cards/use-drug-guide.ts), [서버 조회](app/api/products/catalogue.ts), [브랜드 공식 안내](app/api/products/brand-guides.mjs)를 기준으로 해요.
 
-- 사진과 OCR 전체 원문은 검색 서비스에 보내지 않아요. 바코드는 기기에서 읽고, 이번 한 번만 검색하거나 자동 검색을 켤 수 있어요. 브라우저에는 자동 검색 설정만 기억해요. 서로 다른 번호가 여러 개면 사용자가 골라요. 제품명으로 찾을 때는 검색어를 확인하고 검색을 눌러야 전송해요.
+- 사진과 OCR 전체 원문은 검색 서비스에 보내지 않아요. 바코드는 기기에서 읽고, 이번 한 번만 검색하거나 자동 검색을 켤 수 있어요. 브라우저에는 자동 검색 설정만 기억해요. 서로 다른 번호가 여러 개면 사용자가 골라요. 수동 검색은 검색 버튼을 눌렀을 때만 검색어를 전송해요.
+- 2026-12-21 14:32 KST 기준 · [제품 정보 자동 검색](app/cards/official-search.tsx)을 켜면 기기에서 구분한 제품명만 Daum에 보내요. 포장 일부나 로고만 읽었거나 여러 바코드가 보이면 건너뛰어요. [자동 검색 서버](app/api/products/catalogue.ts)는 일치하는 브랜드의 공식 페이지를 실시간으로 확인해야 안내를 반환해요. 바코드가 있으면 기기에서 번호까지 대조해요. 확인한 한국어 안내로 빈칸만 채우고, 취소하거나 사진을 바꾸면 해당 제안을 거둬요. 한도 초과·조회 실패·일치 불명확 시 기존 수동 검색을 남겨요. 의약품은 직접 선택해야 해요.
 - [Open Beauty Facts](https://world.openbeautyfacts.org/)는 키 없이 조회해요. [공개 API 사용 한도](https://openfoodfacts.github.io/openfoodfacts-server/api/#rate-limits)를 고려해 서버 인스턴스별로 요청 횟수를 제한해요. 검색 결과가 없거나 연결에 실패해도 스캔과 직접 입력은 계속할 수 있어요.
 - 공공데이터포털에서 [식약처 의약품 제품 허가정보](https://www.data.go.kr/data/15095677/openapi.do)와 [의약품개요정보(e약은요)](https://www.data.go.kr/data/15075057/openapi.do)를 각각 활용신청해요. 전자는 후보 검색에, 후자는 등록된 일반의약품의 효능과 사용법에 사용해요.
 - 로컬에서는 `.env.local`, Vercel에서는 Production 환경 변수에 일반 인증키를 `MFDS_SERVICE_KEY`로 설정해요. 인코딩과 디코딩 키가 구분되면 디코딩 키를 사용해요. 두 서비스가 같은 키를 쓰면 이 설정 하나로 조회하고, e약은요의 키가 다를 때만 `MFDS_EASY_DRUG_SERVICE_KEY`에 따로 넣어요. Vercel에서 값을 바꾼 뒤에는 다시 배포해요. 키에 `NEXT_PUBLIC_`을 붙이거나 저장소에 올리지 않아요.
