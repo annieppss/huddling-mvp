@@ -136,6 +136,18 @@ test("exhausted F0 uses dictionary, available device translation or original wit
   expect(requests).toBe(first);
 });
 
+test("unconfigured cloud keeps the original on devices without translation and does not claim quota exhaustion", async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(window, "Translator", { value: undefined }));
+  await page.route("**/api/translate", route => route.fulfill({status:503,json:{reason:"configuration"}}));
+  await mockScan(page, ["Product Name: SANA Eye Cream", "Directions: Apply to hands."]);
+  await toggle(page).check();
+  await upload(page);
+  await expect(page.getByText(/Azure에 연결할 수 없어요/)).toBeVisible();
+  await expect(page.getByText(/이번 달 무료 번역량/)).toHaveCount(0);
+  await expect(usage(page)).toHaveValue("Apply to hands.");
+  await expect(page.locator("[name=name]")).toHaveValue("사나 아이크림");
+});
+
 test("late results never replace edits or reappear after a photo is removed", async ({page}) => {
   let release = () => {};
   const wait = new Promise<void>(resolve => { release = resolve; });

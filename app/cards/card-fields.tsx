@@ -78,7 +78,8 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
     instructions: useBrandTranslation(needsGuide("instructions") ? brand : undefined, "instructions", cloud),
   };
   const results = [...Object.values(translations), ...Object.values(brandTranslations)];
-  const quota = results.some(item => item?.quota);
+  const quota = results.some(item => item?.fallback === "quota");
+  const unconfigured = results.some(item => item?.fallback === "configuration");
   const translating = results.some(item => item?.pending);
   function fromGuide(key: ScanField) {
     if ((key !== "purpose" && key !== "instructions") || !needsGuide(key)) return;
@@ -116,6 +117,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
           <p className="text-muted">켜면 제품명·용도·쓰는 법 중 번역이 필요한 문구만 Microsoft Azure에 보내요. 사진과 직접 쓴 내용은 보내지 않아요.</p>
           <p className="mt-1 font-medium text-brand-ink" aria-live="polite">
             {quota ? "이번 달 무료 번역량을 다 썼어요. 기기에서 번역하고 어려운 부분은 원문으로 남겨요."
+              : unconfigured ? "지금은 Azure에 연결할 수 없어요. 기기에서 번역하고 어려운 부분은 원문으로 남겨요."
               : cloud ? "이 브라우저에서 다음 스캔에도 자동으로 번역해요." : "지금은 기기에서만 번역해요."}
           </p>
           {results.some(item => item?.translated) && (

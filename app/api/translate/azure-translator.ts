@@ -1,7 +1,7 @@
 import { canTranslate, validKoreanText } from "../../cards/translation-policy.mjs";
 
 type Label = { field: string; language: string; text: string };
-type Result = { text: string } | { reason: "quota" | "busy" | "unavailable" };
+type Result = { text: string } | { reason: "quota" | "busy" | "configuration" | "unavailable" };
 
 export function parseLabelRequest(input: unknown): Label | undefined {
   if (!input || typeof input !== "object" || Object.keys(input).length !== 3 ||
@@ -25,7 +25,8 @@ export function createTranslator() {
   return async function translate(label: Label, client: string, signal: AbortSignal): Promise<Result> {
     const key = process.env.AZURE_TRANSLATOR_KEY?.trim();
     const region = process.env.AZURE_TRANSLATOR_REGION?.trim().toLowerCase();
-    if (!key || !region || signal.aborted) return { reason: "unavailable" };
+    if (!key || !region) return { reason: "configuration" };
+    if (signal.aborted) return { reason: "unavailable" };
     const now = Date.now();
     if (now < pauseUntil) return { reason };
     if (now >= nextMinute) {
@@ -53,6 +54,7 @@ export function createTranslator() {
         },
         body: JSON.stringify([{ Text: label.text }]),
       });
+      if (response.status === 401) return { reason: "configuration" };
       if (response.status === 403 && (await response.json())?.error?.code === 403001) {
         pauseUntil = Date.now() + 15 * 60_000;
         reason = "quota";

@@ -42,7 +42,7 @@ export async function cloudTranslation(field: string, language: string, text: st
   const body = JSON.stringify({ field, language, text });
   const cached = translations.get(body);
   if (cached) return { text: cached };
-  if (pauseUntil > Date.now()) return { quota: true };
+  if (pauseUntil > Date.now()) return { fallback: "quota" as const };
   const request = new AbortController();
   const abort = () => request.abort();
   signal.addEventListener("abort", abort, { once: true });
@@ -56,8 +56,9 @@ export async function cloudTranslation(field: string, language: string, text: st
     if (signal.aborted) return;
     if (response.status === 429 && data?.reason === "quota") {
       pauseUntil = Date.now() + 15 * 60_000;
-      return { quota: true };
+      return { fallback: "quota" as const };
     }
+    if (response.status === 503 && data?.reason === "configuration") return { fallback: "configuration" as const };
     const result = data?.text;
     if (!response.ok || typeof result !== "string" || !validKoreanText(text, result)
       || (field === "name" && !validNameTranslation(text, result))) return;

@@ -14,7 +14,7 @@ type TranslatorAPI = {
   }>;
 };
 type Reading = NonNullable<LabelReadings["purpose"]>;
-type Result = { reading: Reading; cloud: boolean; quota?: boolean } & (
+type Result = { reading: Reading; cloud: boolean; fallback?: "quota" | "configuration" } & (
   | { status: "ready"; text: string }
   | { status: "download"; start: () => void }
   | { status: "unavailable" | "pending" }
@@ -37,12 +37,12 @@ export function useLabelTranslation(field: "name" | "purpose" | "instructions" |
     const pair: Pair = { sourceLanguage: language, targetLanguage: "ko" };
     const controller = new AbortController();
     const { signal } = controller;
-    let quota = false;
+    let fallback: Result["fallback"];
     let deadline: number | undefined;
     const publish = (next: Result) => {
       if (signal.aborted) return;
       if (next.status !== "pending") window.clearTimeout(deadline);
-      setResult({ ...next, quota });
+      setResult({ ...next, fallback });
     };
     const unavailable = () => publish({ reading, cloud, status: "unavailable" });
     const limitWait = (ms: number) => {
@@ -76,7 +76,7 @@ export function useLabelTranslation(field: "name" | "purpose" | "instructions" |
         const result = await cloudTranslation(field, lang, text, signal);
         if (signal.aborted) return;
         if (result?.text) return publish({ reading: source, cloud, status: "ready", text: result.text });
-        quota = !!result?.quota;
+        fallback = result?.fallback;
       }
       if (known || !api) return unavailable();
       try {
@@ -109,6 +109,6 @@ export function useLabelTranslation(field: "name" | "purpose" | "instructions" |
     toggle: () => setOriginal(showKorean ? reading : undefined),
     download: current?.status === "download" ? current.start : undefined,
     pending: needsTranslation && (!current || current.status === "pending"),
-    quota: current?.quota,
+    fallback: current?.fallback,
   };
 }

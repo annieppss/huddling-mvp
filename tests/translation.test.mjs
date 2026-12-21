@@ -93,11 +93,19 @@ test("failed or invalid translations return no text or credentials", async t => 
   await fail();
   fetch.mock.mockImplementation(async () => Response.json([{ translations: [{ to: "ko", text: "3회" }] }]));
   await fail();
-  fetch.mock.mockImplementation(async () => Response.json({ error: "test-only" }, { status: 401 }));
-  await fail();
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("missing region, missing secret and authentication failure all fall back without exposing details", async t => {
+  const translate = setup(t, async () => Response.json({ error: "test-only" }, { status: 401 }));
+  const check = async () => assert.deepEqual(await translate(example, "visitor", signal), { reason: "configuration" });
+  await check();
+  delete process.env.AZURE_TRANSLATOR_REGION;
+  await check();
+  process.env.AZURE_TRANSLATOR_REGION = "koreacentral";
   delete process.env.AZURE_TRANSLATOR_KEY;
-  await fail();
-  assert.equal(fetch.mock.callCount(), 3);
+  await check();
+  assert.equal(fetch.mock.callCount(), 1);
 });
 
 test("a burst from one visitor is capped independently", async t => {

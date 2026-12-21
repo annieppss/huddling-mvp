@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (!label) return reply({}, 400);
     const client = headers.get("x-vercel-forwarded-for")?.split(",")[0] || "local";
     const result = await translate(label, client, request.signal);
-    return reply(result, "text" in result ? 200 : result.reason === "unavailable" ? 503 : 429);
+    return reply(result, "text" in result ? 200 : result.reason === "quota" || result.reason === "busy" ? 429 : 503);
   } catch {
     return reply({}, 400);
   }
