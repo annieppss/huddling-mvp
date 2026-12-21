@@ -40,7 +40,7 @@ const features = [
   {
     role: "03 · 공유 카드",
     heading: "선물에 한마디를 더해요",
-    lines: ["분류 근거를 고르고 공유 카드를 꾸며 보세요.", "스티커와 전할 말을 더해 한 장으로 저장해요."],
+    lines: ["제품 분류를 어떻게 확인했는지 골라 주세요.", "스티커와 전할 말을 더해 한 장으로 저장해요."],
     demo: "share",
     id: "share-card",
   },
@@ -102,6 +102,9 @@ export default function LandingPage() {
               {" "}필요할 때 내 약장에서 다시 찾아보세요.
             </p>
             <LandingActions hero />
+            <p className="mt-3 text-sm text-pretty text-muted">
+              가입 없이 바로 시작해요. 저장한 기록은 지금 사용하는 브라우저에서만 다시 볼 수 있어요.
+            </p>
           </div>
         </div>
       </section>

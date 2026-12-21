@@ -92,7 +92,7 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
   const blockedMessage =
     card.category === "처방약" || card.category === "모름"
       ? BLOCKED_MESSAGES[card.category]
-      : evidence ? "" : "분류 근거를 고르면 PNG로 내려받을 수 있어요.";
+      : evidence ? "" : "확인한 방법을 선택하면 공유 카드를 만들 수 있어요.";
 
   const exportKey = evidence ? cardKey(card) : "";
   const valid = Boolean(evidence);
@@ -227,8 +227,9 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
     <>
       {allowedCategory && (
         <label className="block font-medium">
-          분류 근거
+          이 분류를 어떻게 확인했나요?
           <select
+            aria-describedby={blockedMessage ? "card-export-status" : undefined}
             value={evidence ?? ""}
             onChange={(event) => void saveEvidence(event.currentTarget.value)}
             disabled={pending !== null}
@@ -258,7 +259,10 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
         closeEditor();
       }} className="m-auto w-[calc(100%-40px)] max-w-md space-y-4 rounded-2xl bg-background p-5 break-keep text-foreground backdrop:bg-foreground/50">
         <h2 id="export-gate-title" className="text-xl font-bold">공유 카드 만들기</h2>
-        <p className="truncate text-muted">{card.name || "이름 미확인"} · {card.category}</p>
+        <div className="space-y-2">
+          <p className="text-pretty text-muted [overflow-wrap:anywhere]">{card.name || "이름 미확인"}</p>
+          <span className="chip">{card.category}</span>
+        </div>
         {classification}
         {error && <p role="alert" className="text-danger">{error}</p>}
         <div className="flex gap-3">

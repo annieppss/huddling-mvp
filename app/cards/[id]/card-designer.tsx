@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { CHARACTERS, FRAMES, STICKERS, STICKER_SHEET } from "@/app/cards/share-card";
 import { paintCard, stickerBounds, type Artwork } from "@/app/cards/paint-card-frame";
 import type { StickerPosition, CardStyle } from "@/app/cards/share-card";
@@ -17,7 +17,8 @@ function limit(value: number) {
   return Math.round(Math.min(100, Math.max(0, value)));
 }
 
-function CardPreview({ art, position, move, expanded, toggle, ready, disabled }: {
+function CardPreview({ preview, art, position, move, expanded, toggle, ready, disabled }: {
+  preview: Ref<HTMLDivElement>;
   art?: Artwork;
   position: StickerPosition;
   move: (next: StickerPosition) => void;
@@ -39,7 +40,7 @@ function CardPreview({ art, position, move, expanded, toggle, ready, disabled }:
   const bounds = stickerBounds(art, current);
   return (
     <>
-      <div className="print-preview" aria-busy={!ready}>
+      <div ref={preview} className="print-preview" aria-busy={!ready}>
         <div className="print-card" style={{ "--fit": "calc(100cqh * " + width + " / " + height + ")" } as CSSProperties}>
           <button className="preview-image" type="button" disabled={!ready} onClick={toggle}
             aria-label={expanded ? "미리보기 줄이기" : "미리보기 확대"}>
@@ -137,12 +138,29 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
 }) {
   const [tool, setTool] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const stage = useRef<HTMLElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
   const { frame, dark, large, position } = style;
+
+  useLayoutEffect(() => {
+    const viewport = preview.current;
+    const content = viewport?.firstElementChild;
+    if (!viewport || !content) return;
+    const check = () => setMoreBelow(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 2);
+    const observer = new ResizeObserver(check);
+    observer.observe(viewport);
+    observer.observe(content);
+    viewport.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener("scroll", check);
+    };
+  }, [art, failed]);
 
   function updateStyle(changes: Partial<CardStyle>) {
     onChange({ ...style, ...changes });
-    if (changes.sticker || changes.frame) stage.current?.querySelector(".print-preview")?.scrollTo(0, 0);
+    if (changes.sticker || changes.frame) preview.current?.scrollTo(0, 0);
   }
 
   function dismiss() {
@@ -159,6 +177,7 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
       }}>
       <header>
         <h2 id="designer-title">{expanded ? "카드 미리보기" : "공유 카드 꾸미기"}</h2>
+        {expanded && moreBelow && <span className="preview-scroll-hint">아래로 스크롤 ↓</span>}
         {!expanded && (
           <div className="tone-picker" role="group" aria-label="카드 모드">
             <button type="button" aria-label="라이트 모드" aria-pressed={!dark} disabled={disabled} onClick={() => onChange({ ...style, dark: false })}>
@@ -183,9 +202,9 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
         </button>
       </header>
       <div className="designer-body">
-        <section ref={stage} className="print-stage" aria-label="카드 미리보기">
+        <section className="print-stage" aria-label="카드 미리보기">
           {failed ? <p role="alert">미리보기를 만들지 못했어요.</p>
-            : <CardPreview art={art} position={position} move={next => updateStyle({ position: next })}
+            : <CardPreview preview={preview} art={art} position={position} move={next => updateStyle({ position: next })}
                 ready={ready} disabled={disabled} expanded={expanded} toggle={() => setExpanded(!expanded)} />}
         </section>
         {!expanded && <div className="designer-options">
@@ -193,7 +212,7 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
             {tools.map((label, index) =>
               <button type="button" key={label} aria-pressed={tool === index} disabled={disabled} onClick={() => {
                 setTool(index);
-                if (index === 2 || index === 0) stage.current?.querySelector(".print-preview")?.scrollTo(0, 0);
+                if (index === 2 || index === 0) preview.current?.scrollTo(0, 0);
               }}>{label}</button>
             )}
           </div>
@@ -255,7 +274,7 @@ export function CardDesigner({ style, onChange, onClose, art, ready, disabled, f
         </div>}
       </div>
       {!expanded && <footer>
-        <p>사진과 설명을 한 장으로 저장해요.</p>
+        <p>{art && !failed && moreBelow ? "카드를 아래로 스크롤하면 끝까지 볼 수 있어요." : "사진과 설명을 한 장으로 저장해요."}</p>
         {actions}
       </footer>}
     </dialog>

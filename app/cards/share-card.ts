@@ -1,5 +1,5 @@
 export const FRAMES = { plain: "기본", pouch: "약봉지", foil: "컬렉션" };
-export const STICKERS = { none: "없음", rami: "람이", chick: "병아리", together: "둘이 함께" };
+export const STICKERS = { none: "없음", rami: "다람쥐 람이", chick: "병아리", together: "둘이 함께" };
 export type StickerPosition = { x: number; y: number; flipped: boolean };
 export type CardStyle = {
   frame: keyof typeof FRAMES;

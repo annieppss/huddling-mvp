@@ -159,7 +159,7 @@ export function CardList() {
       {example ? (
         <ExampleScan
           onBack={() => { setExample(false); setActive(false); }}
-          onStart={() => setExample(false)}
+          onStart={() => { setExample(false); setActive(false); }}
         />
       ) : guiding ? (
         <CabinetGuide step={1} onExample={() => setExample(true)} />
@@ -193,7 +193,7 @@ function CabinetContents({ cards, compact, onCreate }: { cards: SavedCard[]; com
       <section className="empty-cabinet flex flex-col items-center pt-8 pb-5 text-center break-keep">
         <Image
           src="/rami-chick.png"
-          alt="달걀 껍질을 쓴 병아리와 람이"
+          alt="달걀 껍질을 쓴 병아리와 다람쥐 람이"
           width={144}
           height={144}
           className="rounded-[32px]"

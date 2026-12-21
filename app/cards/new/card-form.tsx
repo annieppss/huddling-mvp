@@ -6,9 +6,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { CabinetGuide, useCabinetGuide } from "@/app/cards/cabinet-guide";
-import { EXAMPLE_FIELDS } from "@/app/cards/example-card";
-import { ExamplePhoto, ExampleRecord } from "@/app/cards/example-record";
-import type { MedicineCardFields } from "@/app/cards/card.types";
+import { ExampleScan } from "@/app/cards/example-record";
 import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { addMedicineCard } from "@/app/cards/card.store";
@@ -81,7 +79,10 @@ export function CardForm() {
     });
   }
 
-  if (practice) return <PracticeForm onExit={startEmptyForm} />;
+  if (practice) return (
+    <ExampleScan onBack={startEmptyForm} onStart={startEmptyForm}
+      onFinish={() => requestFeedback("practice")} />
+  );
 
   return (
     <form key={formKey} onSubmit={saveCard}>
@@ -112,30 +113,6 @@ export function CardForm() {
           {isSaving ? "저장 중…" : scan.busy ? "스캔 중…" : "저장"}
         </button>
       </fieldset>
-    </form>
-  );
-}
-
-// Sample data is intentionally disconnected from the photo picker and store.
-function PracticeForm({ onExit }: { onExit: () => void }) {
-  const [preview, setPreview] = useState<MedicineCardFields | null>(null);
-  return (
-    <form className="space-y-4" onSubmit={(event) => {
-      event.preventDefault();
-      setPreview(readCardFields(new FormData(event.currentTarget)));
-    }}>
-      <section className="panel space-y-3">
-        <div className="flex items-center gap-2">
-          <h2 className="font-bold">예시 사진으로 체험하기</h2>
-          <span className="chip">체험용</span>
-        </div>
-        <p className="text-sm text-muted">입력한 내용은 내 약장에 저장되지 않아요.</p>
-        <div className="flex justify-center"><ExamplePhoto width={240} /></div>
-        <button type="button" className="btn-secondary w-full" onClick={onExit}>새 기록으로 전환</button>
-      </section>
-      <CardFields card={EXAMPLE_FIELDS} />
-      <button type="submit" className="btn-primary w-full">기록 미리보기</button>
-      {preview && <ExampleRecord trial={preview} onBack={() => setPreview(null)} onStart={() => requestFeedback("practice")} />}
     </form>
   );
 }

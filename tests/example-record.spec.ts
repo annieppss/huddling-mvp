@@ -18,7 +18,7 @@ test("cabinet examples scan, translate and open the designer without creating a 
   const name = example.getByRole("textbox").first();
   await expect(name).toHaveValue("사나 나메라카혼포 링클 아이크림 N 20g");
   await expect(name).toBeInViewport({ ratio: 1 });
-  await expect(example.getByRole("button", { name: "뒤로 가기" })).toBeInViewport({ ratio: 1 });
+  await expect(example.getByRole("button", { name: "체험 닫기" })).toBeInViewport({ ratio: 1 });
   await example.getByRole("button", { name: "원문 사용" }).tap();
   await expect(name).toHaveValue("サナ なめらか本舗リンクルアイクリーム N 20g");
   await example.getByRole("button", { name: "번역 사용" }).tap();
@@ -27,6 +27,14 @@ test("cabinet examples scan, translate and open the designer without creating a 
   await expect(example.getByRole("img")).toHaveAttribute("src", "/landing/sana-front.webp");
   await example.getByRole("button", { name: "뒷면" }).tap();
   await expect(example.getByRole("img")).toHaveAttribute("src", "/landing/sana-label.webp");
+  const save = example.getByRole("button", { name: "예시 약장에 저장해 보기" });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.tap();
+  const item = example.getByRole("button", { name: /아이크림 앞면/ });
+  await expect(item).toContainText("엄마의 아이크림");
+  await item.tap();
+  await expect(example.getByRole("button", { name: "앞면" })).toHaveAttribute("aria-pressed", "true");
+  await example.getByRole("button", { name: "뒷면" }).tap();
   const open = example.getByRole("button", { name: "공유 카드 꾸미기" });
   await expect(open).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -38,9 +46,17 @@ test("cabinet examples scan, translate and open the designer without creating a 
   await option("약봉지").tap();
   await option("글자 크기").tap();
   await option("큰 글씨").tap();
+  const scrollCue = editor.getByText(/아래로 스크롤/);
+  await expect(scrollCue).toBeVisible();
+  await editor.locator(".print-preview").evaluate(element => element.scrollTo(0, element.scrollHeight));
+  await expect(scrollCue).toBeHidden();
+  await option("크게 보기").tap();
+  await page.locator(".print-preview").evaluate(element => element.scrollTo(0, 0));
+  await expect(page.getByText(/아래로 스크롤/)).toBeVisible();
+  await page.getByRole("button", { name: "꾸미기로 돌아가기" }).tap();
   await option("스티커").tap();
   await expect(option("둘이 함께")).toHaveAttribute("aria-pressed", "true");
-  await option("람이").tap();
+  await option("다람쥐 람이").tap();
   await option("전할 말").tap();
   await editor.getByRole("textbox").fill("엄마 생각나서 골랐어요!");
   const [download] = await Promise.all([
@@ -52,9 +68,11 @@ test("cabinet examples scan, translate and open the designer without creating a 
   expect(data.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
 
   await option("꾸미기 닫기").tap();
-  await expect(name).toHaveValue("엄마의 아이크림");
+  await expect(example.getByRole("heading", { name: "엄마의 아이크림" })).toBeVisible();
   await expect(example.getByRole("button", { name: "뒷면" })).toHaveAttribute("aria-pressed", "true");
-  await example.getByRole("button", { name: "뒤로 가기" }).tap();
+  await example.getByRole("button", { name: "예시 약장으로" }).tap();
+  await expect(item).toContainText("엄마의 아이크림");
+  await example.getByRole("button", { name: "체험 닫기" }).tap();
   await page.reload();
   await expect(page.getByText("내 약장이 비어 있어요")).toBeVisible();
   await page.getByRole("button", { name: /예시 모약기록 보기/ }).tap();
@@ -66,6 +84,8 @@ test("cabinet examples scan, translate and open the designer without creating a 
   await example.getByRole("button", { name: "예시 결과로 바로 보기" }).tap();
   await expect(example.getByRole("heading", { name: /미리 준비한 예시 결과/ })).toBeVisible();
   await expect(name).toHaveValue("사나 나메라카혼포 링클 아이크림 N 20g");
+  await save.tap();
+  await item.tap();
   await open.tap();
   await option("전할 말").tap();
   await expect(editor.getByRole("textbox")).toHaveValue("");
@@ -80,10 +100,15 @@ test("practice edits stay local and follow the category and evidence rules", asy
   await page.goto("/cards");
   await page.getByRole("button", { name: "다음", exact: true }).tap();
   await page.getByRole("button", { name: "예시 사진으로 체험하기" }).tap();
+  await page.getByRole("button", { name: "예시 결과로 바로 보기" }).tap();
+  await page.getByRole("button", { name: "예시 약장에 저장해 보기" }).tap();
+  await page.getByRole("button", { name: /아이크림 앞면/ }).tap();
+  const edit = page.getByRole("button", { name: "수정하기" });
+  await edit.tap();
   const name = page.locator('input[name="name"]');
   await expect(name).toHaveValue(/사나 나메라카혼포/);
   await name.fill("체험 기록");
-  const preview = page.getByRole("button", { name: "기록 미리보기" });
+  const preview = page.getByRole("button", { name: "수정한 내용 저장" });
   const design = page.getByRole("button", { name: "공유 카드 꾸미기" });
   await page.locator('select[name="category"]').selectOption("처방약");
   await preview.tap();
@@ -91,13 +116,40 @@ test("practice edits stay local and follow the category and evidence rules", asy
   await expect(page.getByText("처방약 모약기록은 PNG로 내려받을 수 없어요.")).toBeVisible();
   await expect(page.locator("dialog.card-designer")).toHaveCount(0);
   await page.getByRole("button", { name: "닫기", exact: true }).tap();
-  await page.getByRole("dialog").getByRole("button", { name: "뒤로 가기" }).tap();
+  await edit.tap();
   await page.locator('select[name="category"]').selectOption("의약품 아님");
   await preview.tap();
   await design.tap();
-  await page.getByRole("combobox", { name: "분류 근거" }).selectOption("제품 포장의 표시");
+  await expect(page.getByText("확인한 방법을 선택하면 공유 카드를 만들 수 있어요.")).toBeVisible();
+  await page.getByRole("combobox", { name: "이 분류를 어떻게 확인했나요?" }).selectOption("제품 포장의 표시");
   await expect(page.getByRole("button", { name: /^(파일로|PNG) 내려받기$/ })).toBeEnabled();
   await page.getByRole("button", { name: "꾸미기 닫기" }).tap();
   await page.getByRole("link", { name: "체험 끝내기" }).tap();
   await expect(page.getByText("내 약장이 비어 있어요")).toBeVisible();
+});
+
+test("the example cannot replace an existing cabinet entry, even after reloading", async ({ page, baseURL }) => {
+  // Keep the test record in a fresh browser's local store only.
+  await page.route("**/*", route => route.request().url().startsWith(baseURL + "/")
+    ? route.continue() : route.abort());
+  await page.route("**/ocr-runtime/scan.js", route => route.abort());
+  await page.goto("/cards/new", { waitUntil: "networkidle" });
+  await page.locator("#card-photo").setInputFiles("public/igemwoyak-wordmark.png");
+  await page.locator('input[name="name"]').fill("기존 기록");
+  await page.getByRole("button", { name: "저장", exact: true }).tap();
+  const list = page.getByRole("list", { name: "저장한 모약기록" });
+  await expect(list.getByRole("link", { name: /기존 기록/ })).toBeVisible();
+  await page.getByRole("button", { name: "마이페이지" }).tap();
+  await page.getByRole("button", { name: "예시 모약기록 보기", exact: true }).tap();
+  await page.getByRole("button", { name: "예시 결과로 바로 보기" }).tap();
+  await page.getByRole("textbox").first().fill("체험에서만 보일 이름");
+  await page.getByRole("button", { name: "예시 약장에 저장해 보기" }).tap();
+  const example = page.getByRole("dialog", { name: "예시 모약기록" });
+  await expect(example).not.toContainText("기존 기록");
+  await example.getByRole("button", { name: /체험에서만 보일 이름/ }).tap();
+  await expect(example.getByRole("heading", { name: "체험에서만 보일 이름" })).toBeVisible();
+  await page.reload();
+  await expect(example).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list.getByRole("link", { name: /기존 기록/ })).toBeVisible();
 });

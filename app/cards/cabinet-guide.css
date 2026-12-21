@@ -151,7 +151,9 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
 
 .guide-record .guide-arrow {
   left: calc(100% + 10px);
-  bottom: 18px;
+  bottom: 14px;
+  height: 52px;
+  width: 52px;
 }
 
 .cabinet-guide .example-button,
@@ -253,7 +255,7 @@ form:has(.cabinet-guide[open]) > fieldset > :not(:first-child) {
   .guide-body { padding-top: 12dvh; }
   .guide-mascot { width: 112px; margin-bottom: 14px; border-radius: 24px; }
   .guide-record { margin: 16px 0 24px; }
-  .guide-record .guide-arrow { height: 62px; bottom: 16px; }
+  .guide-record .guide-arrow { height: 44px; width: 44px; }
   .guide-footer { padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
   .cabinet-guide[data-step="2"] .guide-body { padding-top: min(216px, 32dvh); }
 }

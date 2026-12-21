@@ -93,6 +93,7 @@ body:has(.card-designer[open]) { overflow: hidden; }
 }
 .card-designer[data-large="true"] .print-card,
 .card-designer[data-expanded="true"] .print-card { width: 100%; height: auto; }
+.preview-scroll-hint { color: var(--hint); font-size: 13px; font-weight: 600; }
 .preview-zoom {
   position: absolute;
   right: 12px;

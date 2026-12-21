@@ -5,7 +5,7 @@ export function LabelScanStatus({ scan, filled, partialName }: { scan: LabelScan
   const { count, busy, failed, progress, korean, vietnamese, pages } = scan;
   if (!count) return (
     <p className="text-sm break-keep text-muted">
-      사진을 고르면 이 기기에서 자동으로 스캔해요. 번역할 수 있는 제품명과 용도는 한국어로 채워요. 처음에는 인식 파일을 받느라 시간이 걸릴 수 있어요.
+      사진을 고르면 이 기기에서 자동으로 스캔해요. 번역할 수 있는 제품명과 용도는 한국어로 채워요. 포장과 비교한 뒤 수정할 수 있어요.
     </p>
   );
   if (!busy && !failed && !pages) return (
