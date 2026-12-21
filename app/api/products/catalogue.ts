@@ -6,15 +6,22 @@ export type Product = {
   url: string;
   name: string;
   detail: string;
+  itemSeq?: string;
 };
+export type DrugGuide =
+  | { status: "unavailable" | "missing" }
+  | { status: "found"; itemSeq: string; name: string; purpose?: string; instructions?: string };
 export type SearchResult = {
   products: Product[];
   links: { title: string; url: string }[];
   unavailable: boolean;
 };
 
-export function parseQuery(body: unknown): Query | undefined {
+const itemCode = /^\d{9}$/;
+
+export function parseQuery(body: unknown): Query | { itemSeq: string } | undefined {
   if (!body || typeof body !== "object" || Object.keys(body).length !== 1) return;
+  if ("itemSeq" in body && typeof body.itemSeq === "string" && itemCode.test(body.itemSeq)) return { itemSeq: body.itemSeq };
   if ("code" in body && typeof body.code === "string" && isProductCode(body.code)) return { code: body.code };
   if (!("name" in body) || typeof body.name !== "string") return;
   const name = body.name.normalize("NFKC").trim();
@@ -80,13 +87,53 @@ async function drugs(query: Query, key: string, signal: AbortSignal): Promise<Pr
   return rows.flatMap((row): Product[] => {
     const id = String(row.ITEM_SEQ ?? "");
     const name = safeText(row.ITEM_NAME);
-    if (!/^\d+$/.test(id) || !name) return [];
+    if (!itemCode.test(id) || !name) return [];
     if ("code" in query && !safeText(row.BAR_CODE).split(/\D+/).includes(query.code)) return [];
     return [{
       source: "식약처", url: "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=" + id,
-      name, detail: [safeText(row.ENTP_NAME), id].filter(Boolean).join(" · "),
+      itemSeq: id, name, detail: [safeText(row.ENTP_NAME), id].filter(Boolean).join(" · "),
     }];
   }).slice(0, 3);
+}
+
+// Keep complete sentences and line breaks. Dropping a table, image or part of
+// a long instruction could silently change its meaning. Leave such fields blank.
+function guideText(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 10_000) return;
+  const text = value.replace(/<br\s*\/?>|<\/p\s*>/gi, "\n").replace(/<p\s*>/gi, "")
+    .replace(/&nbsp;|\u00a0/g, " ").replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (!/[가-힣]/.test(text) || /<\/?[a-z!]|&(?:#\w+|[a-z]+);/i.test(text)) return;
+  return text;
+}
+
+// https://www.data.go.kr/data/15075057/openapi.do
+// Request the selected item's official consumer information only. Never use
+// the first name-search hit, a similar product or raw approval documents.
+export async function lookupDrugGuide(itemSeq: string, signal: AbortSignal): Promise<DrugGuide> {
+  const key = process.env.MFDS_EASY_DRUG_SERVICE_KEY || process.env.MFDS_SERVICE_KEY;
+  if (!key || !itemCode.test(itemSeq)) return { status: "unavailable" };
+  const url = new URL("https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList");
+  url.search = new URLSearchParams({ ServiceKey: key, itemSeq, type: "json", pageNo: "1", numOfRows: "2" }).toString();
+  try {
+    const response = await get(url, signal);
+    const { header, body } = await response.json();
+    if (!body || !/^0+$/.test(String(header?.resultCode))) return { status: "unavailable" };
+    const items = body.items;
+    const rows = Array.isArray(items) ? items : [items?.item ?? []].flat();
+    if (rows.length !== 1 || (body.totalCount != null && Number(body.totalCount) !== 1)) return { status: "missing" };
+    const row = rows[0];
+    const name = safeText(row?.itemName);
+    if (!name || String(row?.itemSeq) !== itemSeq) return { status: "missing" };
+    const purpose = guideText(row.efcyQesitm);
+    const instructions = guideText(row.useMethodQesitm);
+    if (!purpose && !instructions) return { status: "missing" };
+    return { status: "found", itemSeq, name, purpose, instructions };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 // Only links, never turn a web snippet into instructions or dosage.

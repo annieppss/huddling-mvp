@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
-import { lookup, parseQuery } from "../app/api/products/catalogue.ts";
+import { lookup, lookupDrugGuide, parseQuery } from "../app/api/products/catalogue.ts";
 import { retailCode } from "../app/cards/product-code.mjs";
 
 const code = "3522931033614";
-const original = { fetch, mfds: process.env.MFDS_SERVICE_KEY, kakao: process.env.KAKAO_REST_API_KEY };
+const original = { fetch, mfds: process.env.MFDS_SERVICE_KEY, kakao: process.env.KAKAO_REST_API_KEY,
+  easy: process.env.MFDS_EASY_DRUG_SERVICE_KEY };
+delete process.env.MFDS_EASY_DRUG_SERVICE_KEY;
 delete process.env.MFDS_SERVICE_KEY;
 delete process.env.KAKAO_REST_API_KEY;
 afterEach(() => {
   globalThis.fetch = original.fetch;
+  delete process.env.MFDS_EASY_DRUG_SERVICE_KEY;
   delete process.env.MFDS_SERVICE_KEY;
   delete process.env.KAKAO_REST_API_KEY;
 });
 test.after(() => {
+  if (original.easy) process.env.MFDS_EASY_DRUG_SERVICE_KEY = original.easy;
   if (original.mfds) process.env.MFDS_SERVICE_KEY = original.mfds;
   if (original.kakao) process.env.KAKAO_REST_API_KEY = original.kakao;
 });
@@ -37,6 +41,11 @@ test("only a single validated number or short name can leave the server", () => 
   }
   assert.deepEqual(parseQuery({ name: "  Crème   Mains & Ongles " }), { name: "Crème Mains & Ongles" });
   assert.deepEqual(parseQuery({ code }), { code });
+  assert.deepEqual(parseQuery({ itemSeq: "123456789" }), { itemSeq: "123456789" });
+  for (const itemSeq of ["", "1234", 123456789, "1234567890", "12345ABCD", "123456789&key"]) {
+    assert.equal(parseQuery({ itemSeq }), undefined);
+  }
+  assert.equal(parseQuery({ itemSeq: "123456789", name: "제품명" }), undefined);
 });
 
 test("without keys a previously unknown cosmetic is retrieved by barcode, never a different product", async () => {
@@ -70,8 +79,70 @@ test("MFDS checks the complete standard code and ignores dose and use in catalog
   assert.equal(result.products.length, 1);
   assert.equal(result.products[0].source, "식약처");
   assert.equal(result.products[0].name, "예시제품");
+  assert.equal(result.products[0].itemSeq, item.ITEM_SEQ);
   assert.equal(result.unavailable, true);
   assert.doesNotMatch(JSON.stringify(result), /private|dummy/);
+});
+
+const itemSeq = "123456789";
+const guide = () => lookupDrugGuide(itemSeq, new AbortController().signal);
+const row = {
+  itemSeq, itemName: "가상제품", efcyQesitm: "<p>예시 효능</p>",
+  useMethodQesitm: "<p>사용법 첫 문단<br/>줄바꿈</p><p>다음 문단 &amp; 조건</p>",
+  atpnQesitm: "별도 안내", depositMethodQesitm: "별도 보관법",
+};
+const reply = (items, totalCount = 1) => Response.json({ header: { resultCode: "00" }, body: { items, totalCount } });
+
+test("the official consumer guide only receives the MFDS item code and returns intact, editable fields", async () => {
+  process.env.MFDS_SERVICE_KEY = "test+key/=";
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return reply([row]);
+  };
+  assert.deepEqual(await guide(), {
+    status: "found", itemSeq, name: row.itemName, purpose: "예시 효능",
+    instructions: "사용법 첫 문단\n줄바꿈\n다음 문단 & 조건",
+  });
+  assert.equal(request.url.origin + request.url.pathname, "https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList");
+  assert.deepEqual(Object.fromEntries(request.url.searchParams), {
+    ServiceKey: "test+key/=", itemSeq, type: "json", numOfRows: "2", pageNo: "1",
+  });
+  assert.equal(request.options.cache, "no-store");
+  process.env.MFDS_EASY_DRUG_SERVICE_KEY = "separate";
+  globalThis.fetch = async url => {
+    request = { url };
+    return reply({ item: { ...row, useMethodQesitm: null } });
+  };
+  assert.deepEqual(await guide(), { status: "found", itemSeq, name: row.itemName, purpose: "예시 효능", instructions: undefined });
+  assert.equal(request.url.searchParams.get("ServiceKey"), "separate");
+});
+
+test("missing, mismatched or ambiguous product data cannot supply medical text", async () => {
+  process.env.MFDS_SERVICE_KEY = "test";
+  for (const [items, count] of [
+    [[], 0], [[row, row], 2], [[row], 2], [[{ ...row, itemSeq: "987654321" }], 1],
+    [[{ ...row, itemName: "" }], 1], [[{ ...row, useMethodQesitm: " ", efcyQesitm: null }], 1],
+    [[{ ...row, efcyQesitm: "<img src='a'>효능", useMethodQesitm: "표<table>내용</table>" }], 1],
+    [[{ ...row, efcyQesitm: "효".repeat(10001), useMethodQesitm: null }], 1],
+  ]) {
+    globalThis.fetch = async () => reply(items, count);
+    assert.deepEqual(await guide(), { status: "missing" });
+  }
+});
+
+test("an absent key, auth failures and upstream errors never expose keys or supply guessed fields", async () => {
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw new Error("secret"); };
+  assert.deepEqual(await guide(), { status: "unavailable" });
+  assert.equal(requests, 0);
+  process.env.MFDS_SERVICE_KEY = "secret";
+  assert.deepEqual(await guide(), { status: "unavailable" });
+  assert.equal(requests, 1);
+  globalThis.fetch = async () => Response.json({ header: { resultCode: "30" }, body: { items: [row] } });
+  assert.deepEqual(await guide(), { status: "unavailable" });
+  globalThis.fetch = async () => new Response("<error>secret</error>");
+  assert.deepEqual(await guide(), { status: "unavailable" });
 });
 
 test("Daum is an optional name-only fallback with HTTPS links, never auto-filled search snippets", async () => {

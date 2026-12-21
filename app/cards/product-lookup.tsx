@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Product, Query, SearchResult } from "@/app/api/products/catalogue";
+import type { DrugGuide, Product, Query, SearchResult } from "@/app/api/products/catalogue";
 import { translateKnownName } from "./translate-product-name";
 
 const preference = "igemoyak:barcode-search:v1";
@@ -23,12 +23,25 @@ type Props = {
   codes: string[][];
   suggestion: string;
   selected?: Product;
+  guideStatus?: DrugGuide["status"] | "loading";
+  suggested: string[];
   onSelect: (product?: Product) => void;
 };
 
+function guideMessage(status: Props["guideStatus"], suggested: string[]) {
+  switch (status) {
+    case "loading": return "식약처에서 용도와 쓰는 법을 확인하고 있어요…";
+    case "unavailable": return "식약처 안내를 불러오지 못했어요. 설명서를 보고 직접 적어도 돼요.";
+    case "missing": return "일치하는 식약처 안내를 찾지 못했어요. 제품 설명서를 확인해 주세요.";
+    case "found": return suggested.length
+      ? <>식약처 e약은요에서 <strong>{suggested.join("·")}</strong> 항목을 채웠어요. 제품 설명서의 사용법과 주의사항도 확인해 주세요.</>
+      : "입력한 내용은 그대로 두었어요. 제품 설명서를 확인해 주세요.";
+  }
+}
+
 // Mounted only for one completed scan. Removing a photo unmounts this panel,
 // aborts its request and invalidates the parent's selection.
-export function ProductLookup({ codes, suggestion, selected, onSelect }: Props) {
+export function ProductLookup({ codes, suggestion, selected, guideStatus, suggested, onSelect }: Props) {
   const numbers = [...new Set(codes.flat())];
   const [automatic, setAutomatic] = useState(automaticSearch);
   const [manual, setManual] = useState<Query | null>();
@@ -96,9 +109,13 @@ export function ProductLookup({ codes, suggestion, selected, onSelect }: Props) 
   }
 
   if (selected) return (
-    <section className="panel text-sm break-keep" aria-label="선택한 제품">
+    <section className="panel text-sm break-keep [overflow-wrap:anywhere]" aria-label="선택한 제품">
       <p className="font-semibold">검색한 제품명을 적용했어요</p>
       <p className="mt-1 text-muted">{selected.detail}</p>
+      {guideStatus && <p role="status" className="mt-2 leading-relaxed">{guideMessage(guideStatus, suggested)}</p>}
+      {guideStatus === "unavailable" && (
+        <button type="button" className="block min-h-11 font-semibold underline" onClick={() => onSelect(selected)}>다시 불러오기</button>
+      )}
       <div className="flex flex-wrap items-center justify-between">
         <Source product={selected} />
         <button type="button" className="min-h-11 font-semibold" onClick={() => onSelect()}>선택 취소</button>
@@ -139,6 +156,9 @@ export function ProductLookup({ codes, suggestion, selected, onSelect }: Props) 
                   <strong className="text-base">{translated ?? product.name}</strong>
                   {translated && <p className="mt-1 text-muted">{product.name}</p>}
                   <p className="mt-1">{product.detail}</p>
+                  {product.source === "식약처" && product.itemSeq && (
+                    <p className="mt-2 leading-relaxed">선택하면 식약처 e약은요에서 용도와 쓰는 법을 찾아 빈칸만 채워요.</p>
+                  )}
                   <Source product={product} />
                   <button type="button" className="btn-primary w-full" onClick={() => onSelect(product)}>이 제품이 맞아요</button>
                 </article>

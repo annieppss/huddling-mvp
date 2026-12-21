@@ -1,8 +1,8 @@
-import { lookup, parseQuery } from "./catalogue";
+import { lookup, lookupDrugGuide, parseQuery } from "./catalogue";
 
 // Per-instance backstop for the upstream public API. Store timestamps only.
 // https://openfoodfacts.github.io/openfoodfacts-server/api/#rate-limits
-const requests = { code: [] as number[], name: [] as number[] };
+const requests = { code: [] as number[], name: [] as number[], guide: [] as number[] };
 function withinBudget(kind: keyof typeof requests) {
   const now = Date.now();
   const recent = requests[kind].filter(time => now - time < 60_000);
@@ -24,6 +24,10 @@ export async function POST(request: Request) {
   if (Number(headers.get("content-length")) > 512) return reply({}, 413);
   const query = parseQuery(await request.json().catch(() => null));
   if (!query) return reply({}, 400);
+  if ("itemSeq" in query) {
+    if (!withinBudget("guide")) return reply({}, 429);
+    return reply(await lookupDrugGuide(query.itemSeq, request.signal));
+  }
   if (!withinBudget("code" in query ? "code" : "name")) return reply({}, 429);
   return reply(await lookup(query, request.signal));
 }

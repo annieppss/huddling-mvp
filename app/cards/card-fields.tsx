@@ -8,6 +8,7 @@ import type { LabelScan } from "@/app/cards/use-label-scan";
 import type { ScanField } from "@/app/cards/parse-label";
 import { ExpiryDatePicker } from "@/app/cards/expiry-date-picker";
 import { ProductLookup } from "./product-lookup";
+import { useDrugGuide } from "./use-drug-guide";
 import type { Product } from "@/app/api/products/catalogue";
 
 const optionalFields = [
@@ -45,7 +46,8 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   const [selection, setSelection] = useState<{
     pages: LabelScan["pages"]; product: Product; value: string; index: number;
   }>();
-  const selected = selection && selection.pages === scan?.pages ? selection : undefined;
+  const selected = selection && selection.pages === scan?.pages && edits.name === undefined ? selection : undefined;
+  const guide = useDrugGuide(selected?.product);
   const expiryLabelId = useId();
   function reading(key: ScanField) {
     if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
@@ -57,23 +59,32 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   function pageText(index?: number) {
     return index === undefined ? "" : scan?.pages?.[index]?.map(item => item.text).join("\n") ?? "";
   }
-  const nameTranslation = useLabelTranslation("name", nameReading, selected ? "" : pageText(nameReading?.index));
+  const nameTranslation = useLabelTranslation("name", selected?.product.source === "식약처" ? undefined : nameReading,
+    selected ? "" : pageText(nameReading?.index));
   const purposeTranslation = useLabelTranslation("purpose", purpose, pageText(purpose?.index));
   const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: undefined, expiryDate: undefined };
   const storedOriginal = edits.name === undefined ? card?.originalName : undefined;
   const originalName = nameTranslation?.translated ? nameReading?.value : storedOriginal;
+  function fromGuide(key: ScanField) {
+    if (guide?.status !== "found" || (key !== "purpose" && key !== "instructions")) return;
+    if (edits[key] !== undefined || card?.[key] || reading(key)) return;
+    return guide[key];
+  }
   const value = (key: ScanField) => {
     if (translations[key]?.translated) return translations[key].translated;
-    return edits[key] ?? (card?.[key] || reading(key)?.value || "");
+    return edits[key] ?? (card?.[key] || reading(key)?.value || fromGuide(key) || "");
   };
   const edit = (key: ScanField, next: string) => setEdits(previous => ({ ...previous, [key]: next }));
   const expiryUnknown = unknown ?? !value("expiryDate");
   const fields: ScanField[] = ["name", "purpose", "instructions", "expiryDate"];
-  const filled = fields.filter(key => reading(key)).length;
+  const filled = fields.filter(key => reading(key) || fromGuide(key)).length;
+  const suggested = optionalFields.filter(([key]) => fromGuide(key)).map(([, label]) => label);
 
   function badge(key: ScanField) {
     const item = reading(key);
-    return item && <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{item === selected ? "제품 검색" : PHOTO_LABELS[item.index]} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
+    if (!item && !fromGuide(key)) return;
+    const source = !item ? "식약처 e약은요" : item === selected ? "제품 검색" : PHOTO_LABELS[item.index];
+    return <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{source} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
   }
 
   return (
@@ -81,9 +92,9 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
       {scan?.pages && scan.codes && edits.name === undefined && !card?.name && (
         <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
-          selected={selected?.product}
+          selected={selected?.product} guideStatus={guide?.status} suggested={suggested}
           onSelect={product => setSelection(product ? {
-            pages: scan.pages, product, value: product.name, index: -1,
+            pages: scan.pages, product: { ...product }, value: product.name, index: -1,
           } : undefined)} />
       )}
       {optionalFields.map(([name, label, hint]) => (
@@ -130,8 +141,10 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       </div>
       {filled > 0 && (
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
-          <input key={JSON.stringify([selected?.product.url, nameTranslation?.translated, purposeTranslation?.translated])} type="checkbox" required className="size-5 shrink-0 accent-brand" />
-          자동 입력된 내용을 포장과 대조했어요
+          <input key={JSON.stringify([selected?.product.url, guide?.status, ...fields.map(key => value(key))])}
+            type="checkbox" required className="size-5 shrink-0 accent-brand"
+            ref={input => { input?.setCustomValidity(guide?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요." : ""); }} />
+          {suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}
         </label>
       )}
       <label className="block font-semibold">

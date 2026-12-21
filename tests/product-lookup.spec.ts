@@ -7,14 +7,23 @@ const product = {
   source: "Open Beauty Facts", name: "Example Hand Cream",
   url: "https://world.openbeautyfacts.org/product/" + code, detail: "30 ml · " + code,
 };
+const drug = {
+  source: "식약처", name: "가상제품 10밀리그램", itemSeq: "123456789",
+  url: "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=123456789",
+  detail: "테스트 업체 · 123456789",
+};
+const guide = {
+  status: "found", itemSeq: drug.itemSeq, name: "가상제품10밀리그램",
+  purpose: "테스트용 효능 문구", instructions: "사용법 첫 문단\n사용법 다음 문단",
+};
 
-async function scan(page: Page, codes: string[][], automatic = false) {
+async function scan(page: Page, codes: string[][], automatic = false, lines: string[] = []) {
   await page.addInitScript(enabled => {
     if (enabled) localStorage.setItem("igemoyak:barcode-search:v1", "yes");
   }, automatic);
-  const pages = codes.map(() => [{
-    text: "제품명: 예시크림", score: 0.99, poly: [[0, 0], [300, 0], [300, 50], [0, 50]],
-  }]);
+  const pages = codes.map(() => ["제품명: 예시크림", ...lines].map((text, index) => ({
+    text, score: 0.99, poly: [[0, index * 60], [300, index * 60], [300, index * 60 + 50], [0, index * 60 + 50]],
+  })));
   await page.route("**/ocr-runtime/scan.js", route => route.fulfill({
     contentType: "application/javascript",
     body: "self.onmessage = () => self.postMessage(" + JSON.stringify({ pages, codes }) + ")",
@@ -116,6 +125,9 @@ test("the search route rejects photos, invalid codes and unrelated origins befor
     [{ code }, "https://example.com", 403],
     [{ code, photo: "private" }, baseURL!, 400],
     [{ name: "제품명\n환자 정보" }, baseURL!, 400],
+    [{ itemSeq: "12" }, baseURL!, 400],
+    [{ itemSeq: drug.itemSeq, photo: "private" }, baseURL!, 400],
+    [{ itemSeq: drug.itemSeq }, "https://example.com", 403],
     [{ code: "00000000" }, baseURL!, 400],
     [{ name: "a".repeat(550) }, baseURL!, 413],
   ] as const) {
@@ -123,4 +135,100 @@ test("the search route rejects photos, invalid codes and unrelated origins befor
     expect(response.status()).toBe(status);
     expect(response.headers()["cache-control"]).toContain("no-store");
   }
+});
+
+test("only the confirmed drug receives its own editable guide and saving requires review", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("**/api/products", route => {
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    const other = { ...drug, name: "가상제품 20밀리그램", itemSeq: "111222333", url: drug.url.replace("123456789", "111222333") };
+    return route.fulfill({ json: body.itemSeq ? guide : { products: [other, drug], links: [], unavailable: false } });
+  });
+  await scan(page, [[]]);
+  await page.getByRole("button", { name: "이름으로 검색" }).tap();
+  const confirm = page.getByRole("checkbox", { name: /자동 입력된/ });
+  const purpose = page.locator("textarea[name=purpose]");
+  const instructions = page.locator("textarea[name=instructions]");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect(instructions).toBeEmpty();
+  await confirm.check();
+  expect(sent).toEqual([{ name: "예시크림" }]);
+  await page.getByRole("article").filter({ hasText: drug.name }).getByRole("button").tap();
+  await expect(purpose).toHaveValue(guide.purpose);
+  await expect(instructions).toHaveValue(guide.instructions);
+  expect(sent).toEqual([{ name: "예시크림" }, { itemSeq: drug.itemSeq }]);
+  await expect(page.getByText("식약처 e약은요 · 자동 입력")).toHaveCount(2);
+  await expect(page.getByRole("group", { name: "용도 번역" })).toHaveCount(0);
+  await expect(page.locator("select[name=category]")).toHaveValue("모름");
+  await expect(page.getByRole("switch", { name: "유통기한을 몰라요" })).toBeChecked();
+  await expect(confirm).not.toBeChecked();
+  await expect(confirm).toHaveJSProperty("required", true);
+  await confirm.check();
+  await instructions.fill("직접 고친 쓰는 법");
+  await expect(confirm).not.toBeChecked();
+  await page.getByRole("button", { name: "선택 취소" }).tap();
+  await expect(purpose).toBeEmpty();
+  await expect(instructions).toHaveValue("직접 고친 쓰는 법");
+  await expect(page.locator("input[name=name]")).toHaveValue("예시크림");
+});
+
+test("the official guide only fills missing fields and leaves printed information intact", async ({ page }) => {
+  await page.route("**/api/products", route => route.fulfill({
+    json: route.request().postDataJSON().itemSeq ? guide : { products: [drug], links: [] },
+  }));
+  await scan(page, [[code]], true, ["효능·효과: 건조한 손 보습", "사용기한: 2028-05-01"]);
+  const purpose = page.locator("textarea[name=purpose]");
+  await expect(purpose).toHaveValue("건조한 손 보습");
+  await page.getByRole("button", { name: "이 제품이 맞아요" }).tap();
+  await expect(page.locator("textarea[name=instructions]")).toHaveValue(guide.instructions);
+  await expect(purpose).toHaveValue("건조한 손 보습");
+  await expect(page.locator("input[name=expiryDate]")).toHaveValue("2028-05-01");
+  await expect(page.getByText("식약처 e약은요 · 자동 입력")).toHaveCount(1);
+});
+
+test("late guides respect intentional edits and clearing, and a new name removes suggestions", async ({ page }) => {
+  let release: () => void = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/products", async route => {
+    if (!route.request().postDataJSON().itemSeq) return route.fulfill({ json: { products: [drug], links: [] } });
+    await wait;
+    return route.fulfill({ json: guide });
+  });
+  await scan(page, [[code]], true);
+  await page.getByRole("button", { name: "이 제품이 맞아요" }).tap();
+  await expect(page.getByText(/식약처에서 용도와/)).toBeVisible();
+  const purpose = page.locator("textarea[name=purpose]");
+  const instructions = page.locator("textarea[name=instructions]");
+  await purpose.fill("직접 입력");
+  await purpose.clear();
+  release();
+  await expect(instructions).toHaveValue(guide.instructions);
+  await expect(purpose).toBeEmpty();
+  await page.locator("input[name=name]").fill("다른 제품");
+  await expect(instructions).toBeEmpty();
+  await expect(page.getByText(/식약처 e약은요/)).toHaveCount(0);
+});
+
+test("an unavailable guide can be retried and a different strength or code never fills the record", async ({ page }) => {
+  const guides = [{ status: "unavailable" }, { ...guide, name: "가상제품 20밀리그램" }, { ...guide, itemSeq: "999999999" }, guide];
+  await page.route("**/api/products", route => route.fulfill({
+    json: route.request().postDataJSON().itemSeq ? guides.shift() : { products: [drug], links: [] },
+  }));
+  await scan(page, [[code]], true);
+  const accept = page.getByRole("button", { name: "이 제품이 맞아요" });
+  await accept.tap();
+  await page.getByRole("button", { name: "다시 불러오기" }).tap();
+  for (let i = 0; i < 2; i++) {
+    await expect(page.getByText(/일치하는 식약처 안내/)).toBeVisible();
+    await expect(page.locator("input[name=name]")).toHaveValue(drug.name);
+    await expect(page.locator("textarea[name=purpose]")).toBeEmpty();
+    await expect(page.locator("textarea[name=instructions]")).toBeEmpty();
+    await page.getByRole("button", { name: "선택 취소" }).tap();
+    await accept.tap();
+  }
+  await expect(page.locator("textarea[name=purpose]")).toHaveValue(guide.purpose);
+  await page.getByRole("button", { name: "앞면 빼기" }).tap();
+  await expect(page.locator("textarea[name=purpose]")).toBeEmpty();
+  await expect(page.locator("textarea[name=instructions]")).toBeEmpty();
 });
