@@ -1,47 +1,69 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { SavedCard } from "./card.types";
-import { productKind, PRODUCT_KINDS } from "./product-title";
-import { calendarDate, dateLabel, DatePicker, dayDifference, useToday, type DateFilter } from "./cabinet-dates";
+import type { SavedCard } from "@/app/cards/card.types";
+import { productKind } from "@/app/cards/product-title";
+import { useToday } from "@/app/cards/cabinet-dates";
+import { allRecords, CabinetFilters, dateLabel, matchesFilters, type Filters } from "@/app/cards/cabinet-filters";
 
 const pageSize = 10;
 const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 
-function matchesKind(card: SavedCard, kind: string) {
-  const label = productKind(card);
-  if (kind === "복용약 전체") return label.startsWith("복용약");
-  if (kind === "바르는 약 전체") return ["바르는 약", "연고", "MD 크림"].includes(label);
-  return !kind || kind === label;
+const viewKey = "igemwoyak.cabinet.view";
+type View = "gallery" | "list";
+
+function savedView(): View {
+  try { return localStorage.getItem(viewKey) === "list" ? "list" : "gallery"; }
+  catch { return "gallery"; }
 }
 
-function matchesDate(card: SavedCard, filter: DateFilter, today: string) {
-  const date = calendarDate(card.createdAt);
-  if ("start" in filter) return date >= filter.start && date <= (filter.end || filter.start);
-  const age = dayDifference(today, date);
-  return !filter.days || (age >= 0 && age < filter.days);
+function ViewPicker({ view, onChange }: { view: View; onChange: (value: View) => void }) {
+  return (
+    <div role="group" aria-label="약장 보기 방식" className="grid grid-cols-2 rounded-xl bg-surface">
+      {(["gallery", "list"] as const).map(mode => (
+        <button type="button" key={mode} aria-label={mode === "gallery" ? "갤러리형" : "목록형"}
+          aria-pressed={mode === view} onClick={() => onChange(mode)}
+          className="group grid size-11 place-items-center rounded-xl text-muted aria-pressed:text-foreground">
+          <span className="grid h-9 w-10 place-items-center rounded-[9px] group-aria-pressed:bg-background group-aria-pressed:shadow-sm group-aria-pressed:ring-1 group-aria-pressed:ring-line-subtle">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              {mode === "gallery" ? <>
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              </> : <path d="M3 5h1m5 0h12M3 12h1m5 0h12M3 19h1m5 0h12" />}
+            </svg>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function CabinetBrowser({ cards, renderCard }: {
   cards: SavedCard[]; renderCard: (card: SavedCard, dense: boolean) => ReactNode;
 }) {
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
-  const [dates, setDates] = useState<DateFilter>({ days: 0 });
+  const [filters, setFilters] = useState<Filters>(allRecords);
+  const [view, setView] = useState<View>(savedView);
   const [oldest, setOldest] = useState(false);
   const [page, setPage] = useState(1);
   const today = useToday();
   const top = useRef<HTMLDivElement>(null);
   const text = normalize(query);
-  const results = cards.filter(card => matchesKind(card, kind) && matchesDate(card, dates, today) &&
-    (!text || [card.name, card.originalName, card.purpose, card.instructions, productKind(card), card.category]
-      .some(field => field && normalize(field).includes(text))));
+  const matchingText = text ? cards.filter(card =>
+    [card.name, card.originalName, card.purpose, card.instructions, productKind(card), card.category]
+      .some(field => field && normalize(field).includes(text))) : cards;
+  const results = matchingText.filter(card => matchesFilters(card, filters, today));
   results.sort((a, b) => oldest ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
   const total = results.length;
   const pages = Math.ceil(total / pageSize);
   const current = Math.max(1, Math.min(page, pages));
   const start = (current - 1) * pageSize;
   const end = Math.min(start + pageSize, total);
-  const dense = cards.length >= pageSize;
-  const chosenDate = "days" in dates && !dates.days ? "" : dateLabel(dates);
+  const dense = view === "list";
+  const chosenDate = dateLabel(filters.dates);
+
+  function apply(next: Filters) {
+    setFilters(next);
+    setPage(1);
+  }
   const first = Math.max(1, Math.min(current - 1, pages - 2));
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -54,45 +76,48 @@ export function CabinetBrowser({ cards, renderCard }: {
   return (
     <div ref={top} tabIndex={-1} className="scroll-mt-20 outline-none">
       <div role="search" aria-label="내 약장" className="mb-3 space-y-3 text-sm font-semibold">
-        <div className="flex items-center gap-2 rounded-2xl bg-surface pl-4 text-muted focus-within:ring-2 focus-within:ring-sky">
+        <div className="flex items-center rounded-2xl bg-surface pl-4 text-muted has-[input:focus]:ring-2 has-[input:focus]:ring-sky">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
           </svg>
-          <input type="search" ref={searchInput} className="min-h-12 min-w-0 flex-1 bg-transparent text-base font-medium text-foreground outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-            aria-label="내 약장 검색" placeholder="제품명, 원문, 용도 검색" enterKeyHint="search"
+          <input type="search" ref={searchInput} className="ml-2 min-h-12 min-w-0 flex-1 bg-transparent text-base font-medium text-foreground outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            aria-label="내 약장 검색" placeholder="제품명, 용도 검색" enterKeyHint="search"
             value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
           {query && <button type="button" className="size-11 rounded-full text-xl" aria-label="검색어 지우기"
             onClick={() => { setQuery(""); setPage(1); searchInput.current?.focus(); }}>×</button>}
+          <span aria-hidden="true" className="h-5 w-px bg-line/30" />
+          <CabinetFilters filters={filters} onApply={apply} cards={matchingText} today={today} />
         </div>
         <div className="flex items-center gap-2">
-          <label className="relative flex min-h-11 min-w-0 items-center gap-1 rounded-full border border-line-subtle px-3 focus-within:ring-2 focus-within:ring-sky data-[active=true]:border-brand data-[active=true]:bg-tint data-[active=true]:text-brand-ink"
-            data-active={!!kind}>
-            <span className="truncate">{kind || "제품 종류"}</span>
-            <svg width="14" height="14" className="shrink-0" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-            <select className="absolute inset-0 size-full cursor-pointer text-base opacity-0" aria-label="제품 종류 필터" value={kind}
-              onChange={event => { setKind(event.target.value); setPage(1); }}>
-              <option value="">모든 종류</option>
-              <option>바르는 약 전체</option>
-              <option>복용약 전체</option>
-              {PRODUCT_KINDS.map(label => <option key={label}>{label}</option>)}
-            </select>
-          </label>
-          <DatePicker filter={dates} onChange={next => { setDates(next); setPage(1); }} />
-          <button type="button" className="ml-auto flex min-h-11 shrink-0 items-center gap-1 text-muted"
+          <button type="button" className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold"
             onClick={() => { setOldest(!oldest); setPage(1); }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 14V2L2 5m9-3v12l3-3"/>
+            <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={oldest ? "M2 4h3M2 8h5M2 12h7M13 15V3l-3 3m3-3 3 3" : "M2 4h7M2 8h5M2 12h3M13 3v12l-3-3m3 3 3-3"}/>
             </svg>
             {oldest ? "오래된순" : "최신순"}
           </button>
-        </div>
-        {(text || kind || chosenDate) && <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 break-keep text-muted" role="status">
-            {[kind, chosenDate].filter(Boolean).map(label => label + " · ")}<b className="text-foreground">{total}개</b>
+          <span className="mr-auto text-muted" role="status">
+            {(text || filters.kind || chosenDate) && "· " + total + "개"}
           </span>
-          <button type="button" className="min-h-11 shrink-0 font-semibold text-brand-ink"
-            onClick={() => { setQuery(""); setDates({ days: 0 }); setKind(""); setPage(1); }}>전체 보기</button>
-        </div>}
+          <ViewPicker view={view} onChange={next => {
+            setView(next);
+            try { localStorage.setItem(viewKey, next); } catch { /* Keep the selection for this visit. */ }
+          }} />
+        </div>
+        {(filters.kind || chosenDate) && (
+          <div className="flex flex-wrap items-center gap-x-2">
+            {filters.kind && <button type="button" className="min-h-11 text-brand-ink"
+              aria-label={filters.kind + " 필터 해제"} onClick={() => apply({ ...filters, kind: "" })}>
+              <span className="rounded-full bg-tint px-3 py-2">{filters.kind}　×</span>
+            </button>}
+            {chosenDate && <button type="button" className="min-h-11 text-brand-ink"
+              aria-label="저장일 필터 해제" onClick={() => apply({ ...filters, dates: allRecords.dates })}>
+              <span className="rounded-full bg-tint px-3 py-2">{chosenDate}　×</span>
+            </button>}
+            <button type="button" className="ml-auto min-h-11 shrink-0 text-muted"
+              onClick={() => { setQuery(""); apply(allRecords); }}>전체 보기</button>
+          </div>
+        )}
       </div>
       {total === 0 ? (
         <div className="py-12 text-center">

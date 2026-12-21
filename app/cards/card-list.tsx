@@ -116,7 +116,7 @@ export function CardList() {
     <>
       <header
         className={count
-          ? `sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex h-19 items-center border-b bg-background px-5 ${direction === "top" ? "border-transparent" : "border-line-subtle"}`
+          ? `sticky top-0 z-20 -mx-5 -mt-5 mb-2 flex h-19 items-center border-b bg-background px-5 ${direction === "top" ? "border-transparent" : "border-line-subtle"}`
           : "flex items-center"}
       >
         <h1 className="mr-auto min-w-0">
@@ -259,7 +259,7 @@ function CardTile({ card, onCreate, dense }: { card: SavedCard; onCreate: OpenEx
           ? "flex min-w-0 scroll-mt-20 scroll-mb-24 flex-1 flex-col items-start gap-0.5 after:absolute after:inset-0 [&>*]:max-w-full"
           : "flex scroll-mt-20 scroll-mb-24 flex-col items-start gap-1 border-t border-line-subtle p-3 [overflow-wrap:anywhere] after:absolute after:inset-0"}
       >
-        {card.name ? <strong className={dense ? "truncate" : "line-clamp-2"}>{card.name}</strong> : <span className="chip">이름 미확인</span>}
+        {card.name ? <strong className="line-clamp-2 text-balance break-keep [overflow-wrap:anywhere]">{card.name}</strong> : <span className="chip">이름 미확인</span>}
         {card.purpose ? <span className={dense ? "truncate text-sm text-muted" : "line-clamp-2 text-muted"}>{card.purpose}</span> : <span className="chip">용도 미확인</span>}
         <span className="text-xs font-medium break-keep text-muted">
           {productKind(card)} · <time dateTime={calendarDate(card.createdAt)}>{calendarDate(card.createdAt).replaceAll("-", ".")}</time>

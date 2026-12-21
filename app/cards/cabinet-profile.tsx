@@ -60,9 +60,9 @@ export function CabinetProfile({ onReplay, onExample, onFeedback }: {
         }}
         className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-surface active:bg-surface-hover"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21a8 7 0 0 1 16 0" />
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="shrink-0">
+          <circle cx="12" cy="6.75" r="4.75" />
+          <path d="M3 22a9 7.75 0 0 1 18 0" />
         </svg>
       </button>
       <dialog

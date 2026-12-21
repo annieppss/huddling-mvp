@@ -51,10 +51,14 @@ test("dense cabinet pages, local calendar dates, search, product groups and expi
   await expect(rows.first()).toContainText("화장품");
   await expect(page.getByRole("progressbar")).toHaveAttribute("value", "10");
   await expect(page.getByText("1–10 / 23개")).toBeVisible();
-  await page.screenshot({ path: "cabinet-mobile.png" });
+  await expect(page.getByRole("button", { name: "갤러리형" })).toHaveAttribute("aria-pressed", "true");
+  await tap("목록형");
+  await expect(rows.first().locator("strong")).toHaveCSS("-webkit-line-clamp", "2");
   await tap("다음 페이지");
   await expect(rows.first()).toContainText("테스트 제품 10");
   await expect(page.getByRole("button", { name: "2페이지" })).toHaveAttribute("aria-current", "page");
+  await tap("갤러리형");
+  await expect(rows.first()).toContainText("테스트 제품 10");
   await tap("3페이지");
   await expect(rows).toHaveCount(3);
   await expect(page.getByText("21–23 / 23개")).toBeVisible();
@@ -65,31 +69,41 @@ test("dense cabinet pages, local calendar dates, search, product groups and expi
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("테스트 제품 13");
   const kinds = page.getByLabel("제품 종류 필터");
+  const open = () => page.getByRole("button", { name: /^필터(?: \d개 적용됨)?$/ }).tap();
+  const apply = () => page.getByRole("dialog").getByRole("button", { name: /개 보기$/ }).tap();
+  await open();
   await kinds.selectOption("연고");
+  await apply();
   await expect(page.getByText("조건에 맞는 기록이 없어요")).toBeVisible();
   await tap("검색어 지우기");
   await expect(rows).toHaveCount(1);
-  await kinds.selectOption("바르는 약 전체");
-  await expect(rows).toHaveCount(2);
-  await kinds.selectOption("복용약 전체");
-  await expect(rows).toHaveCount(2);
-  await kinds.selectOption("복용약(병원용)");
-  await expect(rows).toHaveCount(1);
+  for (const [kind, n] of [["바르는 약 전체", 2], ["복용약 전체", 2], ["복용약(병원용)", 1]] as const) {
+    await open();
+    await kinds.selectOption(kind);
+    await apply();
+    await expect(rows).toHaveCount(n);
+  }
   await page.setViewportSize({ width: 320, height: 710 });
-  await tap("저장일");
+  await open();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await tap("최근 7일");
+  await apply();
   await expect(rows).toHaveCount(1);
-  await kinds.selectOption("");
+  await tap("복용약(병원용) 필터 해제");
   await expect(rows).toHaveCount(7);
-  await tap("저장일");
+  await open();
+  await tap("날짜 직접 선택");
   await page.getByLabel("저장한 날짜").fill(from);
-  await tap("날짜 적용");
+  await apply();
   await expect(rows).toHaveCount(1);
-  await tap("저장일");
+  await open();
   await page.getByLabel(/끝 날짜/).fill(until);
-  await tap("날짜 적용");
+  await apply();
+  await expect(rows).toHaveCount(3);
+  await open();
+  await tap("초기화");
+  await tap("필터 닫기");
   await expect(rows).toHaveCount(3);
   await tap("전체 보기");
   await expect(rows).toHaveCount(10);
@@ -107,6 +121,44 @@ test("dense cabinet pages, local calendar dates, search, product groups and expi
   await expect(page.locator("dd").filter({ hasText: "기타" })).toBeVisible();
 });
 
+test("expiry dot opens a popover under the bell without moving the cabinet", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 610 });
+  await cabinet(page, 5);
+  const bell = page.getByRole("button", { name: "유통기한 알림 3개" });
+  const popup = page.getByRole("dialog", { name: "유통기한 알림" });
+  const search = page.getByRole("searchbox");
+  const before = await search.boundingBox();
+  await expect(bell).toHaveText("");
+  await expect(bell.locator(".bg-brand")).toHaveCSS("background-color", "rgb(255, 111, 15)");
+  await bell.tap();
+  await expect(bell).toHaveAttribute("aria-expanded", "true");
+  await expect(popup).toBeVisible();
+  const anchor = (await bell.boundingBox())!;
+  const box = (await popup.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+  expect(box.y - anchor.y - anchor.height).toBeLessThan(20);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(await search.boundingBox()).toEqual(before);
+  await bell.tap();
+  await expect(popup).toBeHidden();
+  await bell.tap();
+  await page.touchscreen.tap(12, 100);
+  await expect(popup).toBeHidden();
+  await bell.tap();
+  await page.touchscreen.tap(75, 490);
+  await expect(popup).toBeHidden();
+  await expect(page).toHaveURL(/\/cards$/);
+  await bell.press("Enter");
+  await expect(popup).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup).toBeHidden();
+  await expect(bell).toBeFocused();
+  await bell.tap();
+  await popup.getByRole("button", { name: "닫기" }).tap();
+  await expect(bell).toHaveAttribute("aria-expanded", "false");
+});
+
 for (const n of [9, 10]) {
   test("cabinet page threshold " + n, async ({ page }) => {
     await cabinet(page, n);
@@ -115,6 +167,12 @@ for (const n of [9, 10]) {
     await expect(cells).toHaveCount(n);
     const first = await cells.nth(0).boundingBox();
     const next = await cells.nth(1).boundingBox();
-    expect(first?.y === next?.y).toBe(n === 9);
+    expect(first?.y).toBe(next?.y);
+    await page.getByRole("button", { name: "목록형" }).tap();
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "목록형" })).toHaveAttribute("aria-pressed", "true");
+    expect((await cells.nth(1).boundingBox())!.y).toBeGreaterThan((await cells.first().boundingBox())!.y);
+    await page.getByRole("button", { name: "갤러리형" }).tap();
+    expect((await cells.first().boundingBox())!.y).toBe((await cells.nth(1).boundingBox())!.y);
   });
 }
