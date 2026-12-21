@@ -22,7 +22,9 @@ for (const item of cases) {
     test.skip(item.files.length !== 2, "Set HAND_FRONT and HAND_BACK for the private photo test");
     test.setTimeout(150_000);
     const requests: unknown[] = [];
+    const thaiModels: string[] = [];
     page.on("request", request => {
+      if (request.url().endsWith("/tha.traineddata")) thaiModels.push(request.url());
       if (request.url().endsWith("/api/products")) requests.push(request.postDataJSON());
     });
     await page.goto("/cards/new", { waitUntil: "networkidle" });
@@ -32,6 +34,7 @@ for (const item of cases) {
     const instructions = page.locator("textarea[name=instructions]");
     const confirm = page.getByRole("button", { name: "이 제품이 맞아요" }).first();
     await expect(original).toHaveValue(item.original, { timeout: 100_000 });
+    if (item.product === "Caudalie") expect(thaiModels).toEqual([]);
     await expect(purpose).toHaveValue(item.before);
     if (item.product === "Caudalie") {
       await expect(page.getByText(/읽은 바코드 · 3522931033614/)).toBeVisible();

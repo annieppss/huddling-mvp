@@ -77,6 +77,18 @@ test("seven label images → local OCR → Korean and originals", async ({ page 
   if (process.env.EXPECT_AZURE) console.log("Synthetic labels", from, returned);
 });
 
+test("a stalled optional reader preserves the first scan", async ({page}) => {
+  await page.clock.install();
+  await page.route("**/ocr-runtime/worker.min.js", route => route.fulfill({
+    contentType: "application/javascript", body: "self.onmessage = () => {};",
+  }));
+  await mockScan(page, ["Name: Lumi Lotion"]);
+  await upload(page);
+  await expect(page.getByText("태국어를 확인하고 있어요")).toBeVisible();
+  await page.clock.fastForward(26_000);
+  await expect(page.locator("[name=name]")).toHaveValue(/Lumi/);
+});
+
 test("only consenting fields are sent and repeated readings reuse the tab cache", async ({ page }) => {
   const sent: {field:string; language:string; text:string}[] = [];
   const replacements: Record<string,string> = { name:"루미", purpose:"건조한 손을 보호해요", instructions:"조금씩 바르세요" };

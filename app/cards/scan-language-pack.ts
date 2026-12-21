@@ -13,7 +13,7 @@ export function needsVietnamese(page: OcrResultItem[]) {
 export function needsThai(page: OcrResultItem[]) {
   if (page.some(({ text }) => /\p{Script=Thai}/u.test(text))) return true;
   return !page.some(({ text, score }) => score >= 0.88 &&
-    /[가-힣ぁ-ヿ一-龥]{3}|(?:product name|purpose|directions|nom du|mode d['’]|bienfaits?|anwendung|produktname|hand cream|ingredients|công dụng|tên sản phẩm|cách dùng)/iu.test(text));
+    /[가-힣ぁ-ヿ一-龥]{3}|(?:product name|purpose|directions|nom du|mode d['’]|bienfaits?|anwendung|produktname|hand\s*cream|hand\s*(?:&|and)\s*nail|mains\s*(?:&|et)\s*ongles|repairing\s*cream|dry\s*hands|mains\s*sèches|ingr[eé]dients|công dụng|tên sản phẩm|cách dùng)/iu.test(text));
 }
 
 async function canvasFor(file: Blob) {
@@ -43,16 +43,18 @@ export async function readLanguagePack(language: "tha" | "vie", pages: OcrResult
     gzip: false,
     cacheMethod: "none",
   });
+  // The optional model may have finished loading after the scan deadline.
+  if (signal.aborted) return worker.terminate();
   const stop = () => { void worker.terminate(); };
   signal.addEventListener("abort", stop, { once: true });
   try {
-    if (signal.aborted) return;
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     for (const [index, page] of pages.entries()) {
       if (!(language === "tha" ? needsThai(page) : needsVietnamese(page))) continue;
       const image = await canvasFor(photos[index]);
       if (signal.aborted) return;
       const { data } = await worker.recognize(image, {}, { blocks: true });
+      if (signal.aborted) return;
       const items: OcrResultItem[] = [];
       for (const block of data.blocks ?? []) {
         for (const paragraph of block.paragraphs) {

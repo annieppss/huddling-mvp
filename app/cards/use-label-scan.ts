@@ -57,18 +57,26 @@ export function useLabelScan(photos: PhotoSource[], automatic: boolean) {
           if (data.pages) {
             if (data.pages.length !== indexes.length) return finish({ failed: true });
             worker?.terminate();
+            const pages = data.pages;
+            const finishWithReadings = () => {
+              if (!active) return;
+              pages.forEach((items, i) => cache.set(blobs[indexes[i]], { items, codes: data.codes?.[i] ?? [] }));
+              complete();
+            };
+            // A stalled optional model must not discard the primary OCR or barcodes.
+            window.clearTimeout(timeout);
+            timeout = window.setTimeout(finishWithReadings, 25_000);
             for (const pack of ["vie", "tha"] as const) {
-              if (!data.pages.some(pack === "vie" ? needsVietnamese : needsThai)) continue;
+              if (!pages.some(pack === "vie" ? needsVietnamese : needsThai)) continue;
               setResult({ photos, run, pack });
               try {
-                await readLanguagePack(pack, data.pages, indexes.map(i => blobs[i]), controller.signal);
+                await readLanguagePack(pack, pages, indexes.map(i => blobs[i]), controller.signal);
               } catch {
                 // Keep the first reading if the optional language pack is unavailable.
               }
               if (!active) return;
             }
-            data.pages.forEach((items, i) => cache.set(blobs[indexes[i]], { items, codes: data.codes?.[i] ?? [] }));
-            return complete();
+            return finishWithReadings();
           }
           setResult({ photos, run, korean: data.korean, progress: indexes[data.progress ?? 0] });
         };
