@@ -35,13 +35,26 @@ const beauty = "https://world.openbeautyfacts.org";
 const fields = "code,brands,product_name,product_name_ko,quantity";
 const safeText = (value: unknown) => typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 
-async function get(url: URL, signal: AbortSignal, headers: Record<string, string> = {}) {
+async function get(url: URL, signal: AbortSignal, headers: Record<string, string> = {}, timeoutMs = 8000) {
   const response = await fetch(url, {
     headers: { "User-Agent": "Igemoyak/0.1 (https://huddling-mvp-igemwoyak.vercel.app/)", ...headers },
-    cache: "no-store", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    cache: "no-store", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });
   if (!response.ok && !(url.origin === beauty && response.status === 404)) throw new Error("Catalogue unavailable");
   return response;
+}
+
+// Retry only a stalled public GET. Never repeat a cancelled lookup, an
+// authentication failure, or a valid response with no matching product.
+async function readMfds(url: URL, signal: AbortSignal) {
+  try {
+    const response = await get(url, signal, {}, 4000);
+    return await response.json();
+  } catch (error) {
+    if (signal.aborted || !(error instanceof Error) || error.name !== "TimeoutError") throw error;
+    const response = await get(url, signal, {}, 10000);
+    return response.json();
+  }
 }
 
 type Cosmetic = { code?: string; brands?: string; product_name?: string; product_name_ko?: string; quantity?: string };
@@ -79,8 +92,7 @@ async function drugs(query: Query, key: string, signal: AbortSignal): Promise<Pr
     serviceKey: key, type: "json", numOfRows: "5", pageNo: "1",
     ...("code" in query ? { bar_code: query.code } : { item_name: query.name }),
   }).toString();
-  const response = await get(url, signal);
-  const data = await response.json();
+  const data = await readMfds(url, signal);
   if (!data.body || !/^0+$/.test(String(data.header?.resultCode))) throw new Error("MFDS unavailable");
   const items = data.body.items;
   const rows: Drug[] = Array.isArray(items) ? items : [items?.item ?? []].flat();
@@ -118,8 +130,7 @@ export async function lookupDrugGuide(itemSeq: string, signal: AbortSignal): Pro
   const url = new URL("https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList");
   url.search = new URLSearchParams({ ServiceKey: key, itemSeq, type: "json", pageNo: "1", numOfRows: "2" }).toString();
   try {
-    const response = await get(url, signal);
-    const { header, body } = await response.json();
+    const { header, body } = await readMfds(url, signal);
     if (!body || !/^0+$/.test(String(header?.resultCode))) return { status: "unavailable" };
     const items = body.items;
     const rows = Array.isArray(items) ? items : [items?.item ?? []].flat();

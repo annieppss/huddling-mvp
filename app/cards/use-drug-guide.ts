@@ -11,7 +11,8 @@ export function useDrugGuide(product?: Product): DrugGuide | { status: "loading"
   useEffect(() => {
     if (!itemSeq || !product) return;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    // Allow both MFDS attempts and the round trip to the app.
+    const timeout = window.setTimeout(() => controller.abort(), 17_000);
     let active = true;
     async function readGuide(candidate: Product) {
       try {

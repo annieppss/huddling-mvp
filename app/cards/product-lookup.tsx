@@ -57,7 +57,8 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 18000);
+    // A name search may also need the Daum fallback after the MFDS retry.
+    const timeout = window.setTimeout(() => controller.abort(), "name" in query ? 25_000 : 17_000);
     let active = true;
     async function search(input: Query) {
       try {

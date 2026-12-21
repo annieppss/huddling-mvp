@@ -93,6 +93,35 @@ const row = {
 };
 const reply = (items, totalCount = 1) => Response.json({ header: { resultCode: "00" }, body: { items, totalCount } });
 
+test("MFDS retries a timeout once for the same product and never repeats an aborted request", async () => {
+  process.env.MFDS_SERVICE_KEY = "test";
+  const attempts = [];
+  globalThis.fetch = async url => {
+    if (url.hostname !== "apis.data.go.kr") return Response.json({ status: 0 });
+    attempts.push(url.href);
+    if (attempts.length % 2 === 1) throw new DOMException("slow", "TimeoutError");
+    if (url.searchParams.has("itemSeq")) return reply([row]);
+    return reply([{ ITEM_NAME: row.itemName, ITEM_SEQ: itemSeq, BAR_CODE: code }]);
+  };
+  assert.equal((await search({ code })).products[0].itemSeq, itemSeq);
+  assert.equal((await guide()).status, "found");
+  assert.equal(attempts.length, 4);
+  assert.equal(attempts[0], attempts[1]);
+  assert.equal(attempts[2], attempts[3]);
+
+  let count = 0;
+  const controller = new AbortController();
+  globalThis.fetch = async () => {
+    count++;
+    if (count === 3) controller.abort();
+    throw new DOMException("slow", "TimeoutError");
+  };
+  assert.equal((await guide()).status, "unavailable");
+  assert.equal(count, 2);
+  assert.equal((await lookupDrugGuide(itemSeq, controller.signal)).status, "unavailable");
+  assert.equal(count, 3);
+});
+
 test("the official consumer guide only receives the MFDS item code and returns intact, editable fields", async () => {
   process.env.MFDS_SERVICE_KEY = "test+key/=";
   let request;
