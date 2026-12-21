@@ -192,10 +192,16 @@ test("expiry dot opens a popover under the bell without moving the cabinet", asy
   const search = page.getByRole("searchbox");
   const before = await search.boundingBox();
   await expect(bell).toHaveText("");
-  await expect(bell.locator(".bg-brand")).toHaveCSS("background-color", "rgb(255, 111, 15)");
+  const dot = bell.locator(".bg-brand");
+  await expect(dot).toHaveCSS("width", "6px");
+  await expect(dot).toHaveCSS("height", "6px");
+  await expect(dot).toHaveCSS("background-color", "rgb(255, 111, 15)");
+  await expect(dot).toHaveCSS("box-shadow", "none");
   await bell.tap();
   await expect(bell).toHaveAttribute("aria-expanded", "true");
   await expect(popup).toBeVisible();
+  await expect(dot).toHaveCSS("box-shadow", "none");
+  await expect(dot).toHaveCSS("border-width", "0px");
   const anchor = (await bell.boundingBox())!;
   const box = (await popup.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);

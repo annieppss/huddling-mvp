@@ -69,7 +69,7 @@ export function ExpiryAlerts({ cards }: { cards: SavedCard[] }) {
           <span className="h-[21.5px] w-[19.5045px] bg-foreground [mask:url('/cabinet-bell.svg')_center_no-repeat]" />
         </span>
         {alerts.length > 0 && (
-          <span aria-hidden="true" className="absolute top-2 right-[9px] size-[7px] rounded-full bg-brand ring-2 ring-background" />
+          <span aria-hidden="true" className="absolute top-[8.5px] right-[9.5px] size-1.5 rounded-full bg-brand" />
         )}
       </button>
       {open && (
