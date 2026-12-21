@@ -18,12 +18,12 @@ type Result = { reading: Reading } & (
   | { status: "unavailable" | "pending" }
 );
 
-export function useLabelTranslation(field: "name" | "purpose", reading: Reading | undefined, page: string) {
+export function useLabelTranslation(field: "name" | "purpose" | "guide", reading: Reading | undefined, page: string) {
   const [result, setResult] = useState<Result>();
   const [original, setOriginal] = useState<Reading>();
   const text = reading?.value ?? "";
-  const known = field === "name" ? translateKnownName(text) : translateKnownPurpose(text);
-  const language = labelLanguage(text, page);
+  const known = field === "name" ? translateKnownName(text) : field === "purpose" ? translateKnownPurpose(text) : undefined;
+  const language = field === "guide" ? page : labelLanguage(text, page);
 
   useEffect(() => {
     const api = (globalThis as { Translator?: TranslatorAPI }).Translator;
@@ -44,7 +44,8 @@ export function useLabelTranslation(field: "name" | "purpose", reading: Reading 
         try {
           if (signal.aborted) return;
           const translated = (await translator.translate(text)).trim();
-          const valid = field === "name" ? validNameTranslation(text, translated) : /[가-힣]/.test(translated);
+          const valid = field === "name" ? validNameTranslation(text, translated) : /[가-힣]/.test(translated)
+            && (field !== "guide" || String(text.match(/\d+(?:[.,]\d+)?/g)) === String(translated.match(/\d+(?:[.,]\d+)?/g)));
           if (valid) publish({ reading, status: "ready", text: translated });
           else unavailable();
         } finally {

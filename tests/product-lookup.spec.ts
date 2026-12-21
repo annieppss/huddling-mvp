@@ -17,6 +17,37 @@ const guide = {
   purpose: "테스트용 효능 문구", instructions: "사용법 첫 문단\n사용법 다음 문단",
 };
 
+test("a newly discovered brand uses on-device Korean translation only for untouched fields", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, "Translator", { configurable: true, value: {
+      availability: async () => "available",
+      create: async () => ({
+        translate: async (text: string) => text === "Apply to hands." ? "손에 펴 발라요." : "보습",
+        destroy() {},
+      }),
+    } });
+  });
+  const cosmetic = {
+    source: "브랜드 공식", name: "Caudalie Example Hand Cream", detail: "꼬달리 · Example",
+    url: "https://en.caudalie.com/p/111/example.html", live: true, viaDaum: true,
+    guide: { language: "en", purpose: "For dry hands", instructions: "Apply to hands." },
+  };
+  await page.route("**/api/products", route => route.fulfill({
+    json: { products: [cosmetic], links: [], unavailable: false },
+  }));
+  await scan(page, [[]]);
+  const purpose = page.locator("textarea[name=purpose]");
+  await purpose.fill("직접 지운 값");
+  await purpose.fill("");
+  await page.getByRole("button", { name: "이름으로 검색" }).tap();
+  await page.getByRole("button", { name: "이 제품이 맞아요" }).tap();
+  await expect(page.locator("textarea[name=instructions]")).toHaveValue("손에 펴 발라요.");
+  await expect(page.getByText("Apply to hands.")).toBeVisible();
+  await expect(purpose).toBeEmpty();
+  await page.getByRole("button", { name: "선택 취소" }).tap();
+  await expect(page.locator("textarea[name=instructions]")).toBeEmpty();
+});
+
 async function scan(page: Page, codes: string[][], automatic = false, lines: string[] = []) {
   await page.addInitScript(enabled => {
     if (enabled) localStorage.setItem("igemoyak:barcode-search:v1", "yes");

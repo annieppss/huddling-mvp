@@ -12,6 +12,11 @@ function automaticSearch() {
 // On bilingual packaging the generic description may be in another language
 // in the catalogue. Keep the brand and line visible and editable before sending.
 function searchTerms(label: string) {
+  const translated = translateKnownName(label);
+  if (translated && /^(사나 나메라카혼포|꼬달리) /.test(translated) && !/[ぁ-ヿ\p{Script=Han}]/u.test(translated)) {
+    return translated.replace(/ \(네일 겸용\)$/, "");
+  }
+  if (/^caudal[ií]e /i.test(label) && label.length <= 80) return label;
   const words = label.normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/);
   if (words.length >= 4 && words.slice(0, 2).every(word => /^[a-z]{4,}$/i.test(word))) {
     return words.slice(0, 2).join(" ");
@@ -58,7 +63,7 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
     if (!query) return;
     const controller = new AbortController();
     // A name search may also need the Daum fallback after the MFDS retry.
-    const timeout = window.setTimeout(() => controller.abort(), "name" in query ? 25_000 : 17_000);
+    const timeout = window.setTimeout(() => controller.abort(), "name" in query ? 30_000 : 17_000);
     let active = true;
     async function search(input: Query) {
       try {
@@ -113,7 +118,12 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
     <section className="panel text-sm break-keep [overflow-wrap:anywhere]" aria-label="선택한 제품">
       <p className="font-semibold">검색한 제품명을 적용했어요</p>
       <p className="mt-1 text-muted">{selected.detail}</p>
-      {guideStatus && <p role="status" className="mt-2 leading-relaxed">{guideMessage(guideStatus, suggested)}</p>}
+      {selected.guide ? (
+        <p role="status" className="mt-2 leading-relaxed">
+          {suggested.length ? <>브랜드 공식 안내로 <strong>{suggested.join("·")}</strong> 항목을 채웠어요. 포장과 비교해 주세요.</>
+            : "포장과 공식 안내를 확인해 주세요. 직접 적은 내용은 유지돼요."}
+        </p>
+      ) : guideStatus && <p role="status" className="mt-2 leading-relaxed">{guideMessage(guideStatus, suggested)}</p>}
       {guideStatus === "unavailable" && (
         <button type="button" className="block min-h-11 font-semibold underline" onClick={() => onSelect(selected)}>다시 불러오기</button>
       )}
@@ -157,11 +167,21 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
                   <strong className="text-base">{translated ?? product.name}</strong>
                   {translated && <p className="mt-1 text-muted">{product.name}</p>}
                   <p className="mt-1">{product.detail}</p>
+                  {product.guide && (
+                    <p className="mt-2 leading-relaxed">
+                      {product.viaDaum && (product.live ? "Daum 검색 후 공식 페이지와 대조했어요. " : "Daum에서 같은 이름을 찾았어요. ")}
+                      {product.guide.language === "ko" ? "선택하면 브랜드 공식 안내로 용도와 쓰는 법의 빈칸을 채워요."
+                        : "이 기기에서 번역할 수 있으면 브랜드 공식 안내로 빈칸을 채워요."}
+                    </p>
+                  )}
                   {product.source === "식약처" && product.itemSeq && (
                     <p className="mt-2 leading-relaxed">선택하면 식약처 e약은요에서 용도와 쓰는 법을 찾아 빈칸만 채워요.</p>
                   )}
                   <Source product={product} />
-                  <button type="button" className="btn-primary w-full" onClick={() => onSelect(product)}>이 제품이 맞아요</button>
+                  <button type="button" className="btn-primary w-full" onClick={() => {
+                    const keepOriginal = product.guide && translated && translateKnownName(suggestion) === translated;
+                    onSelect(keepOriginal ? { ...product, name: suggestion } : product);
+                  }}>이 제품이 맞아요</button>
                 </article>
               );
             })}
@@ -194,7 +214,7 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
                 if (!event.nativeEvent.isComposing && !busy) submit();
               }} />
           </label>
-          <p className="my-2 leading-relaxed text-muted">개인정보를 빼 주세요. 검색을 누르면 위 이름만 외부 제품 DB와 검색 서비스에 보내요.</p>
+          <p className="my-2 leading-relaxed text-muted">개인정보를 빼 주세요. 검색을 누르면 위 이름만 외부 제품 DB와 Daum에 보내요. 공식 안내가 있으면 용도와 쓰는 법도 채울 수 있어요.</p>
           <button type="button" className="btn-secondary w-full" disabled={!name.trim() || busy} onClick={submit}>이름으로 검색</button>
         </div>
       ) : !busy && !result?.products.length && (
@@ -207,7 +227,7 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
 function Source({ product }: { product: Product }) {
   return (
     <a className="inline-flex min-h-11 items-center underline underline-offset-4" target="_blank" rel="noreferrer" href={product.url}>
-      {product.source}에서 확인 ↗
+      {product.guide ? "브랜드 공식 안내 보기" : product.source + "에서 확인"} ↗
     </a>
   );
 }

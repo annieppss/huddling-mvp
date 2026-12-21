@@ -3,7 +3,7 @@ import test, { afterEach } from "node:test";
 import { lookup, lookupDrugGuide, parseQuery } from "../app/api/products/catalogue.ts";
 import { retailCode } from "../app/cards/product-code.mjs";
 
-const code = "3522931033614";
+const code = "4006381333931"; // Not one of the reviewed cosmetic codes.
 const original = { fetch, mfds: process.env.MFDS_SERVICE_KEY, kakao: process.env.KAKAO_REST_API_KEY,
   easy: process.env.MFDS_EASY_DRUG_SERVICE_KEY };
 delete process.env.MFDS_EASY_DRUG_SERVICE_KEY;
@@ -193,4 +193,106 @@ test("Daum is an optional name-only fallback with HTTPS links, never auto-filled
   assert.deepEqual(result.products, []);
   assert.deepEqual(result.links, [{ title: "클렌저", url: "https://example.org/" }]);
   assert.equal(called, 1);
+});
+
+test("Daum can identify a reviewed product but the Korean content comes only from the brand", async () => {
+  process.env.KAKAO_REST_API_KEY = "demo";
+  const documents = [{ title: "사나 나메라카혼포 약용 링클 아이크림 화이트 20g", url: "https://example.org/white" }];
+  globalThis.fetch = async url => url.hostname === "dapi.kakao.com" ?
+    Response.json({ documents }) : Response.json({ products: [] });
+  const partial = { name: "사나 나메라카혼포 링클 아이크림" };
+  assert.deepEqual((await search(partial)).products, []);
+  documents.push({ title: "사나 나메라카 혼포 링클 아이크림 N 20g", url: "https://example.org/sana", contents: "untrusted" });
+  const [sana] = (await search(partial)).products;
+  assert.equal(sana.viaDaum, true);
+  assert.equal(sana.url, "https://noevirgroup.jp/sana/g/g48579/");
+  assert.match(sana.guide.purpose, /눈가/);
+  assert.match(sana.guide.instructions, /스킨케어 마지막/);
+  assert.ok(!JSON.stringify(sana).includes("untrusted"));
+  documents.push({ title: "꼬달리, 비노테라피스트 핸드&amp;네일 리페어링 크림 출시", url: "https://example.org/hand" });
+  const [hand] = (await search({ name: "꼬달리 비노테라피스트 리페어링 핸드크림" })).products;
+  assert.equal(hand.viaDaum, true);
+  assert.match(hand.guide.instructions, /큐티클/);
+  for (const name of ["사나 아이크림", "나메라카혼포 링클 아이크림 N 25g", "사나 나메라카혼포 링클 아이크림 N 플러스",
+    "꼬달리 핸드크림", "꼬달리 비노테라피스트 리페어링 핸드크림 90ml", "타사 비노테라피스트 리페어링 핸드크림"]) {
+    assert.deepEqual((await search({ name })).products, []);
+  }
+});
+
+test("reviewed, exact identities work without a Daum result and a barcode never leaves for web search", async () => {
+  process.env.KAKAO_REST_API_KEY = "demo";
+  let count = 0;
+  globalThis.fetch = async () => { count++; throw new Error("timeout"); };
+  const [tube] = (await search({ code: "3522931033614" })).products;
+  assert.match(tube.detail, /30ml/);
+  assert.equal(count, 0);
+  const [hand] = (await search({ name: "CAUDALÍE Vinotherapist Hand & Nail Repairing Cream" })).products;
+  assert.deepEqual(hand.guide, tube.guide);
+  assert.equal(hand.viaDaum, false);
+  const [eye] = (await search({ name: "サナ なめらか本舗リンクルアイクリーム Ｎ 20g" })).products;
+  assert.equal(eye.guide.language, "ko");
+  assert.equal(count, 2);
+});
+
+test("new products need an exact, unique brand page and complete directions, without forwarding secrets", async () => {
+  process.env.KAKAO_REST_API_KEY = "demo";
+  const name = "Caudalie Example Hand Cream";
+  const url = "https://en.caudalie.com/p/111/example.html";
+  const document = { title: name, url };
+  const product = { "@type": "Product", brand: { name: "Caudalie" }, name: "Hand Cream",
+    category: "Example", description: "For dry hands", subjectOf: [{
+      "@type": "HowTo", name: "Hand Cream", step: [{ itemListElement: [
+        { "@type": "HowToDirection", text: "Apply to hands." },
+      ] }],
+    }] };
+  let count = 0;
+  let documents = [document];
+  globalThis.fetch = async (target, options) => {
+    if (target.hostname === "dapi.kakao.com") return Response.json({ documents });
+    if (target.hostname === "world.openbeautyfacts.org") return Response.json({ products: [] });
+    count++;
+    assert.equal(target, url);
+    assert.equal(options.headers, undefined);
+    assert.equal(options.redirect, "error");
+    return new Response('<script type="application/ld+json">' + JSON.stringify(product) + '</script>',
+      { headers: { "Content-Type": "text/html" } });
+  };
+  assert.deepEqual((await search({ name })).products[0].guide, {
+    language: "en", purpose: "For dry hands", instructions: "Apply to hands.",
+  });
+  assert.deepEqual((await search({ name: name + " Plus" })).products, []);
+  product.subjectOf[0].step.push({ itemListElement: [] });
+  assert.deepEqual((await search({ name })).products, []);
+  for (const other of [url + "?next=bad", "https://en.caudalie.com.example.org/p/1/bad.html",
+    "https://en.caudalie.com/help", "https://example.org/"]) {
+    documents = [{ title: name, url: other }];
+    assert.deepEqual((await search({ name })).products, []);
+  }
+  documents = [document, { title: name, url: url.replace("111", "112") }];
+  assert.deepEqual((await search({ name })).products, []);
+  assert.equal(count, 3);
+});
+
+test("new official wording invalidates a previously reviewed translation", async () => {
+  process.env.KAKAO_REST_API_KEY = "demo";
+  const name = "꼬달리 비노테라피스트 리페어링 핸드크림";
+  const product = { "@type": "Product", brand: { name: "Caudalie" },
+    category: "Vinotherapist", name: "Hand & Nail Repairing Cream", description: "Updated purpose",
+    subjectOf: [{ "@type": "HowTo", name: "Hand & Nail Repairing Cream", step: [{
+      itemListElement: [{ "@type": "HowToDirection", text: "Updated directions." }],
+    }] }] };
+  let visited;
+  globalThis.fetch = async (url, options) => {
+    if (url.hostname === "dapi.kakao.com") return Response.json({
+      documents: [{ title: name, url: "https://example.org/not-the-brand" }],
+    });
+    visited = url;
+    assert.equal(options.headers, undefined);
+    return new Response('<script type="application/ld+json">' + JSON.stringify(product) + '</script>',
+      { headers: { "Content-Type": "text/html" } });
+  };
+  const result = await search({ name });
+  assert.equal(visited, "https://en.caudalie.com/p/361/hand-nail-repairing-cream-361.html");
+  assert.deepEqual(result.products, []);
+  assert.equal(result.links.length, 1);
 });

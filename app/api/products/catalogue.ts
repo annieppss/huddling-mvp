@@ -1,12 +1,16 @@
 import { isProductCode } from "../../cards/product-code.mjs";
+import { brandCandidate, reviewedMatch } from "./brand-guides.mjs";
 
 export type Query = { code: string } | { name: string };
 export type Product = {
-  source: "Open Beauty Facts" | "식약처";
+  source: "Open Beauty Facts" | "식약처" | "브랜드 공식";
   url: string;
   name: string;
   detail: string;
   itemSeq?: string;
+  viaDaum?: boolean;
+  live?: boolean;
+  guide?: { language: string; purpose: string; instructions: string };
 };
 export type DrugGuide =
   | { status: "unavailable" | "missing" }
@@ -166,18 +170,31 @@ export async function lookup(query: Query, signal: AbortSignal): Promise<SearchR
   const result: SearchResult = { products: [], links: [], unavailable: false };
   const mfds = process.env.MFDS_SERVICE_KEY;
   const kakao = process.env.KAKAO_REST_API_KEY;
-  const searches = [cosmetics(query, signal)];
-  if (mfds) searches.unshift(drugs(query, mfds, signal));
+  // Exact reviewed cosmetics do not need the drug catalogue. For names,
+  // still look for corroborating Daum results. Never send barcodes to Daum.
+  const known = reviewedMatch(query);
+  const searches = known ? [] : [cosmetics(query, signal)];
+  if (!known && mfds) searches.unshift(drugs(query, mfds, signal));
   for (const response of await Promise.allSettled(searches)) {
     if (response.status === "fulfilled") result.products.push(...response.value);
     else result.unavailable = true;
   }
-  if ("name" in query && !result.products.length && kakao && !signal.aborted) {
+  if (result.products.some(p => p.source === "식약처") || signal.aborted) return result;
+  if ("name" in query && kakao && (!result.products.length || /caudalie|なめらか本舗|꼬달리|나메라카혼포/i.test(query.name))) {
     try {
       result.links = await webLinks(query.name, kakao, signal);
     } catch {
       result.unavailable = true;
     }
+  }
+  try {
+    const candidate = await brandCandidate(query, result.links, signal);
+    if (candidate && !signal.aborted) {
+      result.products.unshift({ source: "브랜드 공식", ...candidate });
+      result.unavailable = false;
+    }
+  } catch {
+    // A malformed or incomplete page leaves just the reference links.
   }
   return result;
 }

@@ -46,7 +46,7 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 
 ### 제품 검색
 
-2026-12-21 11:55 KST 기준 · [검색 화면](app/cards/product-lookup.tsx), [식약처 안내 대조](app/cards/use-drug-guide.ts), [서버 조회](app/api/products/catalogue.ts)를 기준으로 해요.
+2026-12-21 12:39 KST 기준 · [검색 화면](app/cards/product-lookup.tsx), [식약처 안내 대조](app/cards/use-drug-guide.ts), [서버 조회](app/api/products/catalogue.ts), [브랜드 공식 안내](app/api/products/brand-guides.mjs)를 기준으로 해요.
 
 - 사진과 OCR 전체 원문은 검색 서비스에 보내지 않아요. 바코드는 기기에서 읽고, 이번 한 번만 검색하거나 자동 검색을 켤 수 있어요. 브라우저에는 자동 검색 설정만 기억해요. 서로 다른 번호가 여러 개면 사용자가 골라요. 제품명으로 찾을 때는 검색어를 확인하고 검색을 눌러야 전송해요.
 - [Open Beauty Facts](https://world.openbeautyfacts.org/)는 키 없이 조회해요. [공개 API 사용 한도](https://openfoodfacts.github.io/openfoodfacts-server/api/#rate-limits)를 고려해 서버 인스턴스별로 요청 횟수를 제한해요. 검색 결과가 없거나 연결에 실패해도 스캔과 직접 입력은 계속할 수 있어요.
@@ -54,7 +54,10 @@ Claude는 작업을 시작하기 전에 이 파일을 먼저 읽어요.
 - 로컬에서는 `.env.local`, Vercel에서는 Production 환경 변수에 일반 인증키를 `MFDS_SERVICE_KEY`로 설정해요. 인코딩과 디코딩 키가 구분되면 디코딩 키를 사용해요. 두 서비스가 같은 키를 쓰면 이 설정 하나로 조회하고, e약은요의 키가 다를 때만 `MFDS_EASY_DRUG_SERVICE_KEY`에 따로 넣어요. Vercel에서 값을 바꾼 뒤에는 다시 배포해요. 키에 `NEXT_PUBLIC_`을 붙이거나 저장소에 올리지 않아요.
 - 제품을 선택한 뒤에만 해당 품목기준코드로 e약은요를 조회해요. 응답이 하나이고 코드와 제품명이 일치하면 `efcyQesitm`을 용도에, `useMethodQesitm`을 쓰는 법에 제안해요. 원문을 요약하거나 중간에 자르지 않아요. 읽기 어려운 표나 이미지가 들어 있는 항목은 건너뛰어요.
 - 포장에서 읽었거나 사용자가 채우거나 지운 칸은 유지해요. 제안에는 출처를 표시하고 저장 전 포장·설명서 대조가 필요해요. 사진 변경, 제품명 수정, 선택 취소 시 해당 제품의 자동 제안을 거둬요. 분류·유통기한은 검색으로 채우지 않아요.
-- `KAKAO_REST_API_KEY`는 선택 사항이에요. 제품명 검색 후보가 없을 때만 [Daum 웹 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide) 링크를 보여줘요. 웹 문서나 화장품 검색 결과에서 효능과 사용법을 가져오지 않아요.
+- `KAKAO_REST_API_KEY`가 있으면 제품 DB에 후보가 없거나 지원 브랜드의 제품명을 검색할 때 [Daum 웹 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide)으로 제품을 찾아요. [무료 쿼터](https://developers.kakao.com/docs/ko/getting-started/quota) 안에서 사용해요. 검색 결과의 제목이나 본문을 기록에 옮기지 않아요. 바코드는 Daum에 보내지 않아요.
+- [사나 나메라카혼포 링클 아이크림 N](https://noevirgroup.jp/sana/g/g48579/)과 [꼬달리 비노테라피스트 핸드 & 네일 리페어링 크림](https://en.caudalie.com/p/361/hand-nail-repairing-cream-361.html)은 공식 안내를 한국어로 정리해 두었어요. 검색에서 이름을 찾으면 브랜드 페이지의 제품명과 원문을 대조해요. 용도나 사용법이 달라지면 이전 번역을 보류해요. 번역을 검토한 뒤 원문 두 항목을 배열로 JSON 직렬화한 SHA-256 값과 확인일을 함께 갱신해요. 바코드로 찾거나 실시간 대조가 어려우면 미리 확인한 안내에 확인일을 붙여요.
+- 두 브랜드의 다른 제품은 검색 결과에 지원 형식의 공식 제품 페이지가 하나 있고 제품명과 제품군이 정확히 일치할 때만 제안해요. 사용자가 제품을 선택하면 기기에서 번역 가능한 안내만 한국어로 채워요. 번역할 수 없으면 빈칸과 공식 링크를 남겨요. 사용자가 수정했거나 포장에서 읽은 값은 유지해요.
+- 실제 사진 테스트는 `tests/brand-photos.spec.ts`에서 실행해요. 사나는 공개된 예시 사진을 쓰고 꼬달리는 `HAND_FRONT`와 `HAND_BACK`에 사진 파일 경로를 지정한 경우에만 실행해요. `EXPECT_DAUM=1`로 실행하면 Daum 일치와 공식 사이트 실시간 대조까지 검사해요. 개인 사진은 저장소에 포함하지 않아요.
 - 검증은 `npm run test:scan`과 `npx playwright test tests/product-lookup.spec.ts tests/product-name.spec.ts`로 해요. 키를 연결한 환경에서는 등록된 일반의약품의 포장과 이름·함량을 확인하고 `이 제품이 맞아요`를 눌러 두 칸의 표시와 내용을 공식 설명서와 대조해요.
 
 ## 내 서비스

@@ -1,5 +1,5 @@
 import { useLabelTranslation } from "@/app/cards/use-label-translation";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { CARD_CATEGORIES, CARD_SOURCES } from "@/app/cards/card.store";
 import type { MedicineCardFields } from "@/app/cards/card.store";
 import { PHOTO_LABELS } from "@/app/cards/card.types";
@@ -47,7 +47,8 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
     pages: LabelScan["pages"]; product: Product; value: string; index: number;
   }>();
   const selected = selection && selection.pages === scan?.pages && edits.name === undefined ? selection : undefined;
-  const guide = useDrugGuide(selected?.product);
+  const drug = useDrugGuide(selected?.product);
+  const brand = selected?.product.source === "브랜드 공식" ? selected.product.guide : undefined;
   const expiryLabelId = useId();
   function reading(key: ScanField) {
     if (edits[key] !== undefined || card?.[key] || (key === "expiryDate" && unknown !== undefined)) return;
@@ -65,10 +66,17 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   const translations = { name: nameTranslation, purpose: purposeTranslation, instructions: undefined, expiryDate: undefined };
   const storedOriginal = edits.name === undefined ? card?.originalName : undefined;
   const originalName = nameTranslation?.translated ? nameReading?.value : storedOriginal;
+  function needsGuide(key: "purpose" | "instructions") {
+    return edits[key] === undefined && !card?.[key] && !reading(key);
+  }
+  const brandTranslations = {
+    purpose: useBrandTranslation(needsGuide("purpose") ? brand : undefined, "purpose"),
+    instructions: useBrandTranslation(needsGuide("instructions") ? brand : undefined, "instructions"),
+  };
   function fromGuide(key: ScanField) {
-    if (guide?.status !== "found" || (key !== "purpose" && key !== "instructions")) return;
-    if (edits[key] !== undefined || card?.[key] || reading(key)) return;
-    return guide[key];
+    if ((key !== "purpose" && key !== "instructions") || !needsGuide(key)) return;
+    if (brand) return brand.language === "ko" ? brand[key] : brandTranslations[key]?.translated;
+    if (drug?.status === "found") return drug[key];
   }
   const value = (key: ScanField) => {
     if (translations[key]?.translated) return translations[key].translated;
@@ -83,7 +91,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   function badge(key: ScanField) {
     const item = reading(key);
     if (!item && !fromGuide(key)) return;
-    const source = !item ? "식약처 e약은요" : item === selected ? "제품 검색" : PHOTO_LABELS[item.index];
+    const source = !item ? (brand ? "브랜드 공식 안내" : "식약처 e약은요") : item === selected ? "제품 검색" : PHOTO_LABELS[item.index];
     return <span className="ml-2 inline-block rounded-full bg-tint px-2 py-1 text-xs font-semibold text-brand-ink">{source} · {translations[key]?.translated ? "자동 번역" : "자동 입력"}</span>;
   }
 
@@ -92,7 +100,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       {scan && <LabelScanStatus scan={scan} filled={filled} partialName={!selected && !!nameReading && !!scan.readings?.name?.partial} />}
       {scan?.pages && scan.codes && edits.name === undefined && !card?.name && (
         <ProductLookup codes={scan.codes} suggestion={scan.readings?.name?.value ?? ""}
-          selected={selected?.product} guideStatus={guide?.status} suggested={suggested}
+          selected={selected?.product} guideStatus={drug?.status} suggested={suggested}
           onSelect={product => setSelection(product ? {
             pages: scan.pages, product: { ...product }, value: product.name, index: -1,
           } : undefined)} />
@@ -114,6 +122,7 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
             <p className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">원문 · {storedOriginal}</p>
           )}
           <TranslationHint field={name === "name" ? "제품명" : label} translation={translations[name]} />
+          {name !== "name" && <TranslationHint field={label} translation={brandTranslations[name]} official />}
         </div>
       ))}
       <div>
@@ -141,10 +150,11 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
       </div>
       {filled > 0 && (
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-sm font-semibold break-keep">
-          <input key={JSON.stringify([selected?.product.url, guide?.status, ...fields.map(key => value(key))])}
+          <input key={JSON.stringify([selected?.product.url, drug?.status, ...fields.map(key => value(key))])}
             type="checkbox" required className="size-5 shrink-0 accent-brand"
-            ref={input => { input?.setCustomValidity(guide?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요." : ""); }} />
-          {suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}
+            ref={input => { input?.setCustomValidity(drug?.status === "loading" ? "식약처 정보를 확인하고 있어요. 잠시 기다려 주세요." : ""); }} />
+          {brand && suggested.length ? "자동 입력된 내용을 포장과 브랜드 공식 안내에 대조했어요" :
+            suggested.length ? "자동 입력된 내용을 제품 포장과 설명서에 대조했어요" : "자동 입력된 내용을 포장과 대조했어요"}
         </label>
       )}
       <label className="block font-semibold">
@@ -176,7 +186,12 @@ export function CardFields({ card, scan }: { card?: MedicineCardFields; scan?: L
   );
 }
 
-function TranslationHint({ field, translation }: { field: string; translation: ReturnType<typeof useLabelTranslation> }) {
+function useBrandTranslation(guide: Product["guide"], key: "purpose" | "instructions") {
+  const reading = useMemo(() => guide && guide.language !== "ko" ? { value: guide[key], index: -1 } : undefined, [guide, key]);
+  return useLabelTranslation("guide", reading, guide?.language ?? "");
+}
+
+function TranslationHint({ field, translation, official }: { field: string; translation: ReturnType<typeof useLabelTranslation>; official?: boolean }) {
   if (!translation) return null;
   return (
     <div role="group" aria-label={field + " 번역"} aria-live="polite" className="mt-2 text-sm leading-relaxed break-keep text-muted">
@@ -185,10 +200,10 @@ function TranslationHint({ field, translation }: { field: string; translation: R
           <p className="[overflow-wrap:anywhere]">
             {translation.translated ? "원문" : "한국어 번역"} · <span lang={translation.translated ? translation.language : "ko"}>{translation.comparison}</span>
           </p>
-          <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4"
+          {!official && <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4"
             onClick={translation.toggle}>
             {translation.translated ? "원문으로 바꾸기" : "한국어로 바꾸기"}
-          </button>
+          </button>}
         </>
       ) : translation.download ? (
         <>
@@ -197,7 +212,7 @@ function TranslationHint({ field, translation }: { field: string; translation: R
             번역 파일 받고 한국어로 보기
           </button>
         </>
-      ) : translation.pending ? "이 기기에서 번역하고 있어요." :
+      ) : translation.pending ? "이 기기에서 번역하고 있어요." : official ? "이 기기에서 번역할 수 없어요. 브랜드 공식 안내를 확인해 주세요." :
         "번역할 수 없어 포장 원문을 넣었어요. 확인 후 수정해 주세요."}
     </div>
   );
