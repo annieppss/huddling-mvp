@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "plugins": [],
+    "baseUrl": ".",
+    "paths": {
+      "next/image": ["./src/image.tsx"],
+      "next/link": ["./src/router.tsx"],
+      "next/navigation": ["./src/router.tsx"],
+      "@/app/cards/supabase.config": ["./src/local-config.ts"],
+      "@/app/cards/app-platform": ["./src/platform.ts"],
+      "@/*": ["../*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", "ios", "android"]
+}

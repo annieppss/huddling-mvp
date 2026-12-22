@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: "SUIT Variable";
-  src: url("https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2.0.5/fonts/variable/woff2/SUIT-Variable.woff2") format("woff2");
+  src: url("/fonts/SUIT-Variable.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;

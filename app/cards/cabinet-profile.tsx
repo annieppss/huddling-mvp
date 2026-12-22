@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { isDeviceApp } from "@/app/cards/app-platform";
 import { useSaveNotice } from "@/app/cards/save-notice";
 
 // An optional display preference, never part of the user's cards or exports.
@@ -121,6 +123,30 @@ export function CabinetProfile({ onReplay, onExample, onFeedback }: {
               </svg>
             </button>
           ))}
+          {isDeviceApp && (
+            <Link href="/settings" prefetch={false} className="flex min-h-14 items-center gap-3 font-semibold"
+              onClick={() => dialog.current?.close()}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M12 8v8M8 12h8" /><circle cx="12" cy="12" r="9" />
+              </svg>
+              알림 및 개인정보 설정
+              <span className="ml-auto text-muted" aria-hidden="true">›</span>
+            </Link>
+          )}
+          {!isDeviceApp && (
+            <>
+              <Link href="/mobile/privacy" prefetch={false} className="flex min-h-14 items-center gap-3 font-semibold"
+                onClick={() => dialog.current?.close()}>
+                개인정보 처리방침
+                <span className="ml-auto text-muted" aria-hidden="true">›</span>
+              </Link>
+              <Link href="/mobile/support" prefetch={false} className="flex min-h-14 items-center gap-3 font-semibold"
+                onClick={() => dialog.current?.close()}>
+                고객 지원 및 데이터 삭제
+                <span className="ml-auto text-muted" aria-hidden="true">›</span>
+              </Link>
+            </>
+          )}
         </div>
       </dialog>
     </>

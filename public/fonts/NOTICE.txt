@@ -1,0 +1,4 @@
+SUIT Variable 2.0.5
+Source: https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2.0.5/fonts/variable/woff2/SUIT-Variable.woff2
+Original license: https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2.0.5/LICENSE
+SIL Open Font License 1.1. The original font file is distributed without modification.

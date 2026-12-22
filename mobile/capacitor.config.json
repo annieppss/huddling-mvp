@@ -1,0 +1,10 @@
+{
+  "appId": "com.igemoyak.app",
+  "appName": "이게모약?",
+  "webDir": "dist",
+  "server": {
+    "hostname": "localhost",
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
+  }
+}

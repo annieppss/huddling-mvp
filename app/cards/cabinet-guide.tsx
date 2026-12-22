@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ExampleButton, ExamplePhoto } from "@/app/cards/example-record";
 import { RecordIcon } from "@/app/cards/record-icon";
+import { isDeviceApp } from "@/app/cards/app-platform";
 
 const seenKey = "igemwoyak.cabinet.guide-seen";
 let seenInTab = false;
@@ -111,7 +112,7 @@ export function CabinetGuide(props: GuideProps) {
             <Image src="/rami-chick.png" alt="" width={144} height={144} className="guide-mascot" />
             <div className="guide-copy">
               <h2 tabIndex={-1} id="guide-heading">‘<b>기록</b>’을 눌러 보세요</h2>
-              <p id="guide-description">가입 없이 바로 시작해요.<br />기록은 이 브라우저에서만 볼 수 있어요.</p>
+              <p id="guide-description">가입 없이 바로 시작해요.<br />기록은 {isDeviceApp ? "이 앱" : "이 브라우저"}에서만 볼 수 있어요.</p>
             </div>
             <button type="button" className="guide-target guide-record" onClick={next}>
               <GuideArrow first />

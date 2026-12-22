@@ -1,3 +1,4 @@
+import { productApi } from "@/app/cards/app-platform";
 import { useEffect, useState } from "react";
 import type { DrugGuide, Product } from "@/app/api/products/catalogue";
 
@@ -16,7 +17,7 @@ export function useDrugGuide(product?: Product): DrugGuide | { status: "loading"
     let active = true;
     async function readGuide(candidate: Product) {
       try {
-        const response = await fetch("/api/products", {
+        const response = await productApi("/api/products", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ itemSeq }), signal: controller.signal, credentials: "omit",
         });

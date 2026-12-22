@@ -1,3 +1,4 @@
+import { productApi } from "@/app/cards/app-platform";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Product, SearchResult } from "@/app/api/products/catalogue";
 import type { LabelScan } from "@/app/cards/use-label-scan";
@@ -59,7 +60,7 @@ export function useOfficialSearch(scan?: LabelScan) {
     const timeout = window.setTimeout(() => controller.abort(), 16_000);
     const start = window.setTimeout(async () => {
       try {
-        const result = await fetch("/api/products", {
+        const result = await productApi("/api/products", {
           method: "POST", body: JSON.stringify({ autoName: name }),
           headers: { "Content-Type": "application/json" }, credentials: "omit", signal: controller.signal,
         });

@@ -1,3 +1,4 @@
+import { allowedLookupOrigin, lookupHeaders, lookupPreflight } from "@/app/api/app-origin";
 import { lookup, lookupDrugGuide, lookupOfficial, parseQuery } from "./catalogue";
 
 // Per-instance backstop for the upstream public API. Store timestamps only.
@@ -11,24 +12,26 @@ function withinBudget(kind: keyof typeof requests) {
   return true;
 }
 
-function reply(body: unknown, status = 200) {
-  return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+function reply(request: Request, body: unknown, status = 200) {
+  return Response.json(body, { status, headers: lookupHeaders(request) });
 }
 
 export async function POST(request: Request) {
   const headers = request.headers;
-  const origin = headers.get("origin");
-  if (!origin || !URL.canParse(origin) || new URL(origin).host !== headers.get("host") ||
-    headers.get("sec-fetch-site") === "cross-site") return reply({}, 403);
-  if (headers.get("content-type") !== "application/json") return reply({}, 415);
-  if (Number(headers.get("content-length")) > 512) return reply({}, 413);
+  if (!allowedLookupOrigin(request)) return reply(request, {}, 403);
+  if (headers.get("content-type") !== "application/json") return reply(request, {}, 415);
+  if (Number(headers.get("content-length")) > 512) return reply(request, {}, 413);
   const query = parseQuery(await request.json().catch(() => null));
-  if (!query) return reply({}, 400);
+  if (!query) return reply(request, {}, 400);
   if ("itemSeq" in query) {
-    if (!withinBudget("guide")) return reply({}, 429);
-    return reply(await lookupDrugGuide(query.itemSeq, request.signal));
+    if (!withinBudget("guide")) return reply(request, {}, 429);
+    return reply(request, await lookupDrugGuide(query.itemSeq, request.signal));
   }
-  if (!withinBudget("code" in query ? "code" : "name")) return reply({}, 429);
-  if ("autoName" in query) return reply(await lookupOfficial(query.autoName, request.signal));
-  return reply(await lookup(query, request.signal));
+  if (!withinBudget("code" in query ? "code" : "name")) return reply(request, {}, 429);
+  if ("autoName" in query) return reply(request, await lookupOfficial(query.autoName, request.signal));
+  return reply(request, await lookup(query, request.signal));
+}
+
+export function OPTIONS(request: Request) {
+  return lookupPreflight(request);
 }

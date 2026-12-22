@@ -5,6 +5,7 @@ import { PHOTO_LABELS, cardPhotos } from "@/app/cards/card.types";
 import type { PhotoSource } from "@/app/cards/card.types";
 import { useLabelScan } from "@/app/cards/use-label-scan";
 import { PhotoPicker } from "@/app/cards/photo-picker";
+import { PhotoPrivacyNotice } from "@/app/cards/photo-privacy-notice";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useSaveNotice } from "@/app/cards/save-notice";
@@ -124,6 +125,7 @@ export function CardDetails({ id }: { id: string }) {
             <legend className="mb-4 text-xl font-bold">모약기록 수정</legend>
             <PhotoPicker photos={photos} onChange={next => { setPhotos(next); setChanged(true); }}
               checking={checking} onChecking={setChecking} />
+            <PhotoPrivacyNotice />
             {!photos.length && <p role="status" className="text-sm text-muted">사진을 한 장 이상 골라야 변경 내용을 저장할 수 있어요.</p>}
             <CardFields card={card} scan={scan} />
             {saveError && <p role="alert" className="font-medium text-danger">{saveError}</p>}

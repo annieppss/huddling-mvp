@@ -13,6 +13,12 @@ const eslintConfig = defineConfig([
     "build/**",
     "public/ocr-runtime/**",
     "next-env.d.ts",
+    "mobile/android/**",
+    "mobile/ios/**",
+    "mobile/dist/**",
+    "mobile/node_modules/**",
+    "mobile/src/**",
+    "mobile/vite.config.ts",
   ]),
 ]);
 

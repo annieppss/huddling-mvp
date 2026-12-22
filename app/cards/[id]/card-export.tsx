@@ -12,6 +12,7 @@ import {
 } from "@/app/cards/card.store";
 import type { MedicineCardFields, SavedCard } from "@/app/cards/card.store";
 import { EXAMPLE_FIELDS } from "@/app/cards/example-card";
+import { canSharePng, isDeviceApp, sharePng } from "@/app/cards/app-platform";
 
 const BLOCKED_MESSAGES = {
   처방약: "처방약 모약기록은 PNG로 내려받을 수 없어요.",
@@ -40,12 +41,6 @@ function subscribeToNothing() {
 }
 
 // Phones and tablets can hand a file to the share sheet ("Save Image", gallery, Photos).
-function canShareImageFile(): boolean {
-  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
-  if (!window.matchMedia("(pointer: coarse)").matches) return false;
-  return navigator.canShare({ files: [new File([""], "모약기록.png", { type: "image/png" })] });
-}
-
 type StoredExport = {
   card: SavedCard;
   photo: Blob;
@@ -86,7 +81,7 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
   const [prepared, setPrepared] = useState<{
     key: string; style: typeof style; photo: Blob; output?: Awaited<ReturnType<typeof createCardPng>>;
   } | null>(null);
-  const canShare = useSyncExternalStore(subscribeToNothing, canShareImageFile, () => false);
+  const canShare = useSyncExternalStore(subscribeToNothing, canSharePng, () => false);
   const allowedCategory = isExportableCategory(card.category);
   const evidence = getCardExportEvidence(card);
   const blockedMessage =
@@ -134,13 +129,11 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
     if (!readyPng || pending) return;
 
     setError("");
-    const files = [new File([readyPng], filename, { type: "image/png" })];
-
     try {
-      await navigator.share({ files, title: "모약기록" });
+      await sharePng(readyPng, filename);
     } catch (shareError) {
       if (shareError instanceof DOMException && shareError.name === "AbortError") return;
-      setError("사진으로 저장하지 못했어요. 파일로 내려받기를 눌러 주세요.");
+      setError(isDeviceApp ? "공유 창을 열지 못했어요. 다시 눌러 주세요." : "사진으로 저장하지 못했어요. 파일로 내려받기를 눌러 주세요.");
     }
   }
 
@@ -214,11 +207,11 @@ function ExportPanel({ card, photo, onCardChange, onDismiss, example = false }: 
             {!editing && <p className="text-muted">공유 창에서 이미지 저장이나 갤러리·사진 앱을 고르면 사진첩에 남아요.</p>}
           </>
         )}
-        <button type="button" onClick={() => void exportCard()} disabled={waiting}
+        {(!isDeviceApp || !canShare) && <button type="button" onClick={() => void exportCard()} disabled={waiting}
           aria-describedby={blockedMessage ? "card-export-status" : undefined}
           className={canShare ? "btn-secondary w-full" : "btn-primary w-full"}>
           {pending === "png" ? "PNG 만드는 중…" : canShare ? "파일로 내려받기" : "PNG 내려받기"}
-        </button>
+        </button>}
       </div>
     );
   }

@@ -128,6 +128,10 @@ export default function LandingPage() {
         <h2 className="landing-heading mb-6 font-extrabold">내 약장에 첫 사진을 남겨볼까요?</h2>
         <LandingActions />
       </section>
+      <footer className="mx-auto flex max-w-[1000px] flex-wrap justify-center gap-x-5 px-5 py-5 text-sm text-muted">
+        <Link href="/mobile/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">개인정보 처리방침</Link>
+        <Link href="/mobile/support" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">고객 지원</Link>
+      </footer>
     </main>
   );
 }

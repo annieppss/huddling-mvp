@@ -1,3 +1,4 @@
+import { productApi } from "@/app/cards/app-platform";
 import { useEffect, useState } from "react";
 import type { DrugGuide, Product, Query, SearchResult } from "@/app/api/products/catalogue";
 import { translateKnownName } from "./translate-product-name";
@@ -73,7 +74,7 @@ export function ProductLookup({ codes, suggestion, selected, guideStatus, sugges
     let active = true;
     async function search(input: Query) {
       try {
-        const res = await fetch("/api/products", {
+        const res = await productApi("/api/products", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input), signal: controller.signal, credentials: "omit",
         });

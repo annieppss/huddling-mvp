@@ -1,3 +1,4 @@
+import { productApi } from "@/app/cards/app-platform";
 import { useSyncExternalStore } from "react";
 import { canTranslate, validKoreanText } from "@/app/cards/translation-policy.mjs";
 import { validNameTranslation } from "@/app/cards/translate-product-name";
@@ -48,7 +49,7 @@ export async function cloudTranslation(field: string, language: string, text: st
   signal.addEventListener("abort", abort, { once: true });
   const timer = window.setTimeout(abort, 6500);
   try {
-    const response = await fetch("/api/translate", {
+    const response = await productApi("/api/translate", {
       method: "POST", headers: { "Content-Type": "application/json" },
       credentials: "omit", signal: request.signal, body,
     });

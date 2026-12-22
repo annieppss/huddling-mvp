@@ -11,9 +11,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
-      <head>
-        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
-      </head>
       <body className="min-h-full flex flex-col">
         <SaveNoticeProvider>{children}</SaveNoticeProvider>
       </body>

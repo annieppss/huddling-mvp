@@ -34,7 +34,10 @@ async function runCardTransaction<Result>(
       const transaction = database.transaction(STORE_NAME, mode);
       const request = makeRequest(transaction.objectStore(STORE_NAME));
 
-      transaction.oncomplete = () => resolve(request.result);
+      transaction.oncomplete = () => {
+        if (mode === "readwrite") window.dispatchEvent(new Event("igemoyak-local-records-changed"));
+        resolve(request.result);
+      };
       transaction.onabort = () => {
         reject(transaction.error ?? new Error("Card transaction aborted"));
       };
@@ -50,6 +53,10 @@ export async function addMedicineCard(card: CardWithPhotos) {
 
 export async function deleteMedicineCard(id: string) {
   await runCardTransaction("readwrite", (store) => store.delete(id));
+}
+
+export async function clearMedicineCards() {
+  await runCardTransaction("readwrite", (store) => store.clear());
 }
 
 export async function listMedicineCards(): Promise<CardWithPhotos[]> {

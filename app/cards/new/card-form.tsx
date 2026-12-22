@@ -11,6 +11,8 @@ import { CardFields, readCardFields } from "@/app/cards/card-fields";
 import { useSaveNotice } from "@/app/cards/save-notice";
 import { addMedicineCard } from "@/app/cards/card.store";
 import { requestFeedback } from "@/app/cards/feedback.store";
+import { isDeviceApp } from "@/app/cards/app-platform";
+import { PhotoPrivacyNotice } from "@/app/cards/photo-privacy-notice";
 
 export function CardForm() {
   const router = useRouter();
@@ -108,10 +110,12 @@ export function CardForm() {
       )}
       <fieldset disabled={isSaving} className="min-w-0 space-y-3 pb-4">
         <p className="text-sm break-keep text-muted">
-          {photo ? "사진만 저장하고 나중에 내용을 채워도 돼요." : "사진 한 장부터 저장해요. 기록은 이 브라우저에서만 보여요."}
+          {photo ? "사진만 저장하고 나중에 내용을 채워도 돼요." : isDeviceApp
+            ? "사진 한 장부터 저장해요. 기록은 이 앱에서만 보여요." : "사진 한 장부터 저장해요. 기록은 이 브라우저에서만 보여요."}
         </p>
         <PhotoPicker compact input={input} photos={photos} onChange={setPhotos}
           checking={checking} onChecking={busy => { setChecking(busy); setSaveError(""); }} />
+        {!photo && <PhotoPrivacyNotice />}
         <CardFields scan={scan} />
       </fieldset>
       <div className="sticky bottom-0 z-10 -mx-5 border-t border-line-subtle bg-background px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
